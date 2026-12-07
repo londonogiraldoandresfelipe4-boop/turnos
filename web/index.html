@@ -1638,19 +1638,28 @@ function vCargoEscolta(rs){
 }
 /* ===== Mejoras: duplicados, cola de pendientes y lista de verificación de cierre ===== */
 const vNorm=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]/g,'');
-/* Recibos repetidos dentro de una comisión: mismo proveedor y valor con la misma factura, o el mismo proveedor, valor y fecha. Devuelve [[recibo,recibo,...],...] */
+/* Recibos repetidos. Es conservador a propósito: los peajes y las comidas en el mismo lugar se repiten de verdad en un viaje de varios días (ida y vuelta), así que NO se marcan solo por proveedor y valor.
+   Se marca como posible repetido únicamente si: (1) mismo número de factura (4+ caracteres), proveedor y valor; o (2) mismo proveedor, valor, fecha Y hora, y no es peaje. */
+function vClavesDup(r){
+  const pv=vNorm(r.Proveedor)||vNorm(r.NIT),v=vMonto(r.Valor),k=[];if(!pv||!v)return k;
+  const fac=vNorm(r.Factura);
+  if(fac.length>=4)k.push('F|'+pv+'|'+fac+'|'+v);
+  if(!/PEAJE/i.test(r.Categoria||'')&&r.Fecha&&r.Hora)k.push('H|'+pv+'|'+v+'|'+r.Fecha+'|'+r.Hora);
+  return k;
+}
+function vAgrupaDup(lista,idOf){
+  const g={};lista.forEach(o=>vClavesDup(o.x||o).forEach(k=>{(g[k]=g[k]||[]).push(o)}));
+  const vistos=new Set(),out=[];
+  Object.values(g).forEach(a=>{const u=[...new Map(a.map(o=>[idOf(o),o])).values()];if(u.length>1){const id=u.map(idOf).sort().join('~');if(!vistos.has(id)){vistos.add(id);out.push(u)}}});
+  return out;
+}
 function vDuplicados(rs){
-  const act=(rs||[]).filter(r=>r.Estado!=='RECHAZADO'&&r.Estado!=='ANULADO'),g={};
-  act.forEach(r=>{
-    const pv=vNorm(r.Proveedor)||vNorm(r.NIT),v=vMonto(r.Valor);if(!pv||!v)return;
-    const k=r.Factura&&vNorm(r.Factura)?'F|'+pv+'|'+vNorm(r.Factura)+'|'+v:'D|'+pv+'|'+v+'|'+(r.Fecha||'');
-    (g[k]=g[k]||[]).push(r);
-  });
-  return Object.values(g).filter(x=>x.length>1);
+  const act=(rs||[]).filter(r=>r.Estado!=='RECHAZADO'&&r.Estado!=='ANULADO');
+  return vAgrupaDup(act,r=>r.ID||('n'+r.orden));
 }
 function vDupHtml(rs){
   const d=vDuplicados(rs);if(!d.length)return '';
-  return `<div class="banner warn"><b>🟡 Posibles recibos repetidos (${d.length})</b><br>${d.map(x=>`<span style="font-size:13px">N.º ${x.map(r=>r.orden).join(' y N.º ')} · ${esc(x[0].Proveedor||'sin proveedor')} · ${vP(vMonto(x[0].Valor))}</span>`).join('<br>')}<br><span style="font-size:12px">Revisa las fotos: si es el mismo comprobante, anula uno.</span></div>`;
+  return `<div class="banner warn"><b>🟡 Revisar posibles repetidos (${d.length})</b><br>${d.map(x=>`<span style="font-size:13px">N.º ${x.map(r=>r.orden).join(' y N.º ')} · ${esc(x[0].Proveedor||'sin proveedor')} · ${vP(vMonto(x[0].Valor))}</span>`).join('<br>')}<br><span style="font-size:12px">Mismo comprobante (factura u hora iguales). Los peajes o comidas repetidos en otro momento del viaje son normales: si son recibos distintos, déjalos así.</span></div>`;
 }
 /* Comisiones de la lista que parecen repetidas (mismo escolta, fechas y destino, sin anular). Devuelve {ID: código de la otra}. */
 function vComDup(l){
@@ -1679,7 +1688,7 @@ function vChecklist(r){
   const sinFoto=rs.filter(x=>!x.FotoId).length,dup=vDuplicados(rs).length,cg=Object.keys(CG).length;
   const it=(ok,t)=>`<div style="font-size:14px;margin:3px 0">${ok?'✅':'⚠️'} ${t}</div>`;
   const bloq=pen+obs;
-  return `<div class="item"><b>Lista de verificación</b>${it(!pen,pen?pen+' recibo(s) sin decidir (pendientes)':'Todos los recibos decididos')}${it(!obs,obs?obs+' recibo(s) observado(s) por resolver':'Sin recibos observados')}${it(!sinFoto,sinFoto?sinFoto+' recibo(s) sin foto':'Todos tienen foto')}${it(!dup,dup?dup+' posible(s) duplicado(s)':'Sin duplicados')}${it(!cg,cg?cg+' recibo(s) a cargo del escolta':'Nada a cargo del escolta')}${it(q.accion==='CUADRADO',q.accion==='DEVOLVER'?'Falta recibir '+vP(q.monto)+' del escolta':q.accion==='REEMBOLSAR'?'Falta reembolsar '+vP(q.monto):'Cuenta cuadrada')}</div>${bloq?`<div class="banner bad">Aún hay ${bloq} recibo(s) por resolver. Es mejor decidirlos antes de cerrar.</div>`:''}`;
+  return `<div class="item"><b>Lista de verificación</b>${it(!pen,pen?pen+' recibo(s) sin decidir (pendientes)':'Todos los recibos decididos')}${it(!obs,obs?obs+' recibo(s) observado(s) por resolver':'Sin recibos observados')}${it(!sinFoto,sinFoto?sinFoto+' recibo(s) sin foto':'Todos tienen foto')}${it(!dup,dup?dup+' posible(s) duplicado(s)':'Sin duplicados')}${it(!cg,cg?cg+' recibo(s) a cargo del escolta':'Nada a cargo del escolta')}${it(q.accion==='CUADRADO',q.accion==='DEVOLVER'?'Falta recibir '+vP(q.monto)+' del escolta':q.accion==='REEMBOLSAR'?'Falta reembolsar '+vP(q.monto):'Cuenta cuadrada')}</div>${r.comision.Faltantes?`<div style="font-size:14px;margin:3px 0">⚠️ El escolta avisó recibos por entregar: ${esc(r.comision.Faltantes)}</div>`:''}</div>${bloq?`<div class="banner bad">Aún hay ${bloq} recibo(s) por resolver. Es mejor decidirlos antes de cerrar.</div>`:''}`;
 }
 function vListaRecibos(d,admin){
   const abierta=d.comision.Estado==='ABIERTA',rs=d.recibos;
@@ -1713,7 +1722,7 @@ async vCom(d){
     const c=r.comision,ab=c.Estado==='ABIERTA'||(admin&&c.Estado==='POR_REVISAR');
     PB=S.rol==='A'?null:()=>ACT.vMis();
     modal(`<div class="row"><h2 style="margin:0" class="grow">${esc(c.Codigo)} · ${esc(c.Destino)}</h2>${vBadge(c.Estado)}</div><div class="mut" style="margin:4px 0 10px">${esc(c.Escolta)} · ${esc(c.Desde)} a ${esc(c.Hasta)}${c.Vehiculo?' · '+esc(c.Vehiculo):''}${c.TipoVeh&&c.TipoVeh!=='SIN'?' ('+(c.TipoVeh==='BLINDADA'?'camioneta blindada':c.TipoVeh.toLowerCase())+')':''}</div>
-    ${r.vencida?'<div class="banner bad">⏰ Pasó el plazo para legalizar: envía los recibos ya.</div>':''}${vResumen(c)}
+    ${r.vencida?'<div class="banner bad">⏰ Pasó el plazo para legalizar: envía los recibos ya.</div>':''}${c.Faltantes?`<div class="banner warn">📝 <b>Recibos por entregar:</b> ${esc(c.Faltantes)}</div>`:''}${vResumen(c)}
     ${ab?`<input type="file" id="v_file" accept="image/*" capture="environment" data-chg="vfoto" hidden><button class="btn big" style="width:100%;margin:10px 0" data-act="vPick">📷 Agregar recibo</button>`:''}
     <h3 style="margin:12px 0 0">Recibos en orden de entrega</h3><div class="mut" style="font-size:13px">Escribe el N.º a lápiz en cada recibo físico y entrégalos en este orden.</div>${vListaRecibos(r,admin)}
     ${r.recibos.length?'<button class="btn ghost" style="width:100%;margin-top:10px" data-act="vLista">📄 Descargar lista de facturas por orden (Excel)</button>':''}
@@ -1774,7 +1783,13 @@ async vGuardar(){
   }
 },
 async vAnular(d){if(!confirm('¿Quitar este recibo de la comisión? Queda anulado en el historial.'))return;try{await api('anularRecibo',{id:d.id});ACT.vCom({id:VT.com})}catch(e){toast(e.message,true)}},
-async vEnviar(){if(!confirm('¿Enviar la legalización? Después no podrás cambiar los recibos.'))return;try{await api('enviarLegalizacion',{id:VT.com});toast('Legalización enviada');ACT.vCom({id:VT.com})}catch(e){toast(e.message,true)}},
+vEnviar(){
+  const c=VT.det.comision;PB=()=>ACT.vCom({id:VT.com});
+  modal(`<h2 style="margin-top:0">Enviar legalización</h2><p class="mut">Después de enviar no podrás cambiar los recibos.</p>
+  <label>¿Falta algún recibo por entregar? (opcional)</label><textarea id="v_falt" rows="3" style="width:100%" placeholder="Ej: falta el recibo del peaje de regreso y el almuerzo del jueves; los entrego el lunes">${esc(c.Faltantes||'')}</textarea>
+  <div class="row" style="margin-top:10px"><button class="btn ok" data-act="vEnviarOk">Enviar legalización</button><button class="btn ghost" data-act="vCom" data-id="${esc(VT.com)}">Volver</button></div>`);
+},
+async vEnviarOk(){const f=val('v_falt').trim();try{await api('enviarLegalizacion',{id:VT.com,faltantes:f});toast('Legalización enviada'+(f?' con tu nota de recibos pendientes':''));ACT.vCom({id:VT.com})}catch(e){toast(e.message,true)}},
 async vFoto(d){
   modal('<div class="mut">Cargando foto…</div>');
   try{const url=VT.urls[d.f]||(VT.urls[d.f]=(await api('verFoto',{fotoId:d.f})).dataUrl);PB=()=>ACT.vVolver();modal(`<img src="${url}" style="width:100%;border-radius:8px"><button class="btn ghost" style="width:100%;margin-top:10px" data-act="vVolver">Volver</button>`)}catch(e){toast(e.message,true);ACT.vVolver()}
@@ -1938,9 +1953,8 @@ async vDupGlobal(){
   modal('<h2 style="margin-top:0">Buscando repetidos…</h2><p class="mut" id="vd_p">0 de '+l.length+'</p>');
   const todos=[];
   for(let i=0;i<l.length;i++){try{const r=await api('verComision',{id:l[i].ID});(r.recibos||[]).filter(x=>x.Estado!=='ANULADO'&&x.Estado!=='RECHAZADO').forEach(x=>todos.push({c:l[i].Codigo,e:l[i].Escolta,x}))}catch(_){}const t=$('vd_p');if(t)t.textContent=(i+1)+' de '+l.length}
-  const g={};todos.forEach(o=>{const pv=vNorm(o.x.Proveedor)||vNorm(o.x.NIT),v=vMonto(o.x.Valor);if(!pv||!v)return;(g[pv+'|'+v+'|'+vNorm(o.x.Categoria)]=g[pv+'|'+v+'|'+vNorm(o.x.Categoria)]||[]).push(o)});
-  const dup=Object.values(g).filter(a=>new Set(a.map(o=>o.c)).size>1);
-  modal(`<h2 style="margin-top:0">Recibos repetidos entre comisiones</h2>${dup.length?dup.map(a=>`<div class="item"><b>${esc(a[0].x.Proveedor||'sin proveedor')}</b> · ${vP(vMonto(a[0].x.Valor))}<br>${a.map(o=>`<span style="font-size:13px">${esc(o.c)} · ${esc(o.e)} · ${esc(o.x.Fecha)} · N.º ${o.x.orden} · ${esc(vEstTxt[o.x.Estado]||o.x.Estado)}</span>`).join('<br>')}</div>`).join('')+'<p class="mut" style="font-size:13px">Revisa las fotos: si son el mismo comprobante, anula el repetido.</p>':'<div class="banner ok">✅ No se encontraron recibos repetidos entre comisiones.</div>'}<button class="btn ghost" style="width:100%;margin-top:10px" data-act="cerrarModal">Cerrar</button>`);
+  const dup=vAgrupaDup(todos,o=>o.x.ID).filter(a=>new Set(a.map(o=>o.c)).size>1);
+  modal(`<h2 style="margin-top:0">Recibos repetidos entre comisiones</h2>${dup.length?dup.map(a=>`<div class="item"><b>${esc(a[0].x.Proveedor||'sin proveedor')}</b> · ${vP(vMonto(a[0].x.Valor))}<br>${a.map(o=>`<span style="font-size:13px">${esc(o.c)} · ${esc(o.e)} · ${esc(o.x.Fecha)} · N.º ${o.x.orden} · ${esc(vEstTxt[o.x.Estado]||o.x.Estado)}</span>`).join('<br>')}</div>`).join('')+'<p class="mut" style="font-size:13px">Solo se listan con la misma factura, o el mismo proveedor, valor, fecha y hora. Peajes y comidas repetidos en días distintos no se marcan.</p>':'<div class="banner ok">✅ No se encontraron recibos repetidos entre comisiones.</div>'}<button class="btn ghost" style="width:100%;margin-top:10px" data-act="cerrarModal">Cerrar</button>`);
 },
 async vLimpios(){try{const r=await api('aprobarLimpios',{id:VT.com});toast(r.aprobados+' recibo(s) aprobados');ACT.vCom({id:VT.com})}catch(e){toast(e.message,true)}},
 async vFisicos(){try{const r=await api('marcarFisico',{comisionId:VT.com});toast(r.n+' recibos marcados como recibidos en físico');ACT.vCom({id:VT.com})}catch(e){toast(e.message,true)}},
