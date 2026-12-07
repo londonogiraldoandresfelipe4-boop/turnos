@@ -297,7 +297,7 @@ let Q=jp(LS('rt_q'),[]);
 const saveQ=()=>LS('rt_q',JSON.stringify(Q));
 const saveS=()=>LS('rt_s',S.token?JSON.stringify({token:S.token,rol:S.rol,id:S.id,nombre:S.nombre,cfg:S.cfg}):null);
 let online=true;
-const APP_VERSION='2026.11.26-cuadre9';
+const APP_VERSION='2026.12.06-control1';
 const DEV=(()=>{let d=LS('rt_dev');if(!d){d=Math.random().toString(36).slice(2,12)+Date.now().toString(36);LS('rt_dev',d)}return d})();
 let QE=jp(LS('rt_qe'),[]); /* registros que el servidor rechazó: NO se borran, quedan para revisar */
 const saveQE=()=>LS('rt_qe',JSON.stringify(QE));
@@ -1636,12 +1636,58 @@ function vCargoEscolta(rs){
   });
   return out;
 }
+/* ===== Mejoras: duplicados, cola de pendientes y lista de verificación de cierre ===== */
+const vNorm=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]/g,'');
+/* Recibos repetidos dentro de una comisión: mismo proveedor y valor con la misma factura, o el mismo proveedor, valor y fecha. Devuelve [[recibo,recibo,...],...] */
+function vDuplicados(rs){
+  const act=(rs||[]).filter(r=>r.Estado!=='RECHAZADO'&&r.Estado!=='ANULADO'),g={};
+  act.forEach(r=>{
+    const pv=vNorm(r.Proveedor)||vNorm(r.NIT),v=vMonto(r.Valor);if(!pv||!v)return;
+    const k=r.Factura&&vNorm(r.Factura)?'F|'+pv+'|'+vNorm(r.Factura)+'|'+v:'D|'+pv+'|'+v+'|'+(r.Fecha||'');
+    (g[k]=g[k]||[]).push(r);
+  });
+  return Object.values(g).filter(x=>x.length>1);
+}
+function vDupHtml(rs){
+  const d=vDuplicados(rs);if(!d.length)return '';
+  return `<div class="banner warn"><b>🟡 Posibles recibos repetidos (${d.length})</b><br>${d.map(x=>`<span style="font-size:13px">N.º ${x.map(r=>r.orden).join(' y N.º ')} · ${esc(x[0].Proveedor||'sin proveedor')} · ${vP(vMonto(x[0].Valor))}</span>`).join('<br>')}<br><span style="font-size:12px">Revisa las fotos: si es el mismo comprobante, anula uno.</span></div>`;
+}
+/* Comisiones de la lista que parecen repetidas (mismo escolta, fechas y destino, sin anular). Devuelve {ID: código de la otra}. */
+function vComDup(l){
+  const g={},out={};
+  (l||[]).filter(c=>c.Estado!=='ANULADA').forEach(c=>{const k=vNorm(c.Escolta)+'|'+c.Desde+'|'+c.Hasta;(g[k]=g[k]||[]).push(c)});
+  Object.values(g).filter(x=>x.length>1).forEach(x=>x.forEach(c=>{out[c.ID]=x.filter(y=>y.ID!==c.ID).map(y=>y.Codigo).join(', ')}));
+  return out;
+}
+/* Panel de pendientes para el administrador */
+function vCola(l){
+  const rev=l.filter(c=>c.Estado==='POR_REVISAR'),ab=l.filter(c=>c.Estado==='ABIERTA'),venc=ab.filter(c=>c.vencida);
+  const pend=rev.reduce((a,c)=>a+(+c.cuadre.total.pendientes||0),0);
+  const enCalle=rev.concat(ab).reduce((a,c)=>a+(Number(c.Anticipo)||0),0);
+  const gastado=rev.concat(ab).reduce((a,c)=>a+(Number(c.cuadre.total.declarado)||0),0);
+  return `<div class="card"><h2 style="margin:0 0 8px">📌 Qué hacer hoy</h2><div class="grid2">
+  <div class="item"><span class="mut">Por aprobar</span><br><b style="font-size:20px">${pend}</b> recibo(s) en ${rev.length} comisión(es)</div>
+  <div class="item"><span class="mut">Abiertas / vencidas</span><br><b style="font-size:20px">${ab.length}</b>${venc.length?` · <span class="badge bad">${venc.length} vencida(s)</span>`:''}</div>
+  <div class="item"><span class="mut">Anticipos en la calle</span><br><b>${vP(enCalle)}</b></div>
+  <div class="item"><span class="mut">Gastado sin cerrar</span><br><b>${vP(gastado)}</b></div></div>
+  <div class="row" style="margin-top:8px">${rev.length?`<button class="btn sm" data-act="vLimpiosTodas">✅ Aprobar los recibos sin alerta de todas las «En revisión»</button>`:''}<button class="btn ghost sm" data-act="vDupGlobal">🔎 Buscar recibos repetidos entre comisiones</button></div></div>`;
+}
+/* Lista de verificación antes de cerrar */
+function vChecklist(r){
+  const rs=(r.recibos||[]).filter(x=>x.Estado!=='ANULADO'),q=r.comision.cuadre,CG=vCargoEscolta(rs);
+  const pen=rs.filter(x=>x.Estado==='PENDIENTE').length,obs=rs.filter(x=>x.Estado==='OBSERVADO').length;
+  const sinFoto=rs.filter(x=>!x.FotoId).length,dup=vDuplicados(rs).length,cg=Object.keys(CG).length;
+  const it=(ok,t)=>`<div style="font-size:14px;margin:3px 0">${ok?'✅':'⚠️'} ${t}</div>`;
+  const bloq=pen+obs;
+  return `<div class="item"><b>Lista de verificación</b>${it(!pen,pen?pen+' recibo(s) sin decidir (pendientes)':'Todos los recibos decididos')}${it(!obs,obs?obs+' recibo(s) observado(s) por resolver':'Sin recibos observados')}${it(!sinFoto,sinFoto?sinFoto+' recibo(s) sin foto':'Todos tienen foto')}${it(!dup,dup?dup+' posible(s) duplicado(s)':'Sin duplicados')}${it(!cg,cg?cg+' recibo(s) a cargo del escolta':'Nada a cargo del escolta')}${it(q.accion==='CUADRADO',q.accion==='DEVOLVER'?'Falta recibir '+vP(q.monto)+' del escolta':q.accion==='REEMBOLSAR'?'Falta reembolsar '+vP(q.monto):'Cuenta cuadrada')}</div>${bloq?`<div class="banner bad">Aún hay ${bloq} recibo(s) por resolver. Es mejor decidirlos antes de cerrar.</div>`:''}`;
+}
 function vListaRecibos(d,admin){
   const abierta=d.comision.Estado==='ABIERTA',rs=d.recibos;
   if(!rs.length)return '<p class="mut">Aún no hay recibos. Toca «Agregar recibo» y fotografía cada comprobante.</p>';
   let ult='',h='';
   const CG=vCargoEscolta(rs),cgIds=Object.keys(CG),cgTot=rs.filter(r=>CG[r.ID]).reduce((a,r)=>a+vMonto(r.Valor),0);
   if(cgIds.length)h+=`<div class="banner bad"><b>🔴 ${cgIds.length} recibo(s) a cargo del escolta: ${vP(cgTot)}</b><br><span style="font-size:13px">Máximo 3 cenas por noche y hidratación hasta ${vP(V_HID_MAX)}. Esto no se paga con viáticos: el escolta lo debe pagar.</span></div>`;
+  h+=vDupHtml(rs);
   rs.forEach(r=>{
     if(r.Categoria!==ult){ult=r.Categoria;h+=`<div style="margin:12px 0 4px;font-weight:700">${esc(vCat(r.Categoria))}</div>`}
     const puede=admin?d.comision.Estado!=='CERRADA':(abierta&&r.Estado!=='APROBADO');
@@ -1880,12 +1926,28 @@ async vDecidir(d){
   <div class="row" style="margin-top:10px"><button class="btn ok" data-act="vDecidirOk" data-id="${esc(r.ID)}" data-d="APROBADO">Aprobar</button><button class="btn bad" data-act="vDecidirOk" data-id="${esc(r.ID)}" data-d="RECHAZADO">Rechazar</button><button class="btn ghost" data-act="vCom" data-id="${esc(VT.com)}">Volver</button></div>`);
 },
 async vDecidirOk(d){try{await api('decidirRecibo',{id:d.id,decision:d.d,valorAprob:val('vd_val'),nota:val('vd_nota')});ACT.vCom({id:VT.com})}catch(e){toast(e.message,true)}},
+async vLimpiosTodas(){
+  const rev=(A.data.vc||[]).filter(c=>c.Estado==='POR_REVISAR');if(!rev.length)return;
+  if(!confirm('¿Aprobar los recibos sin alerta roja de '+rev.length+' comisión(es) en revisión? Los que tengan alertas quedan para decidir uno por uno.'))return;
+  let n=0,e=0;modal('<h2 style="margin-top:0">Aprobando…</h2><p class="mut" id="vl_p">0 de '+rev.length+'</p>');
+  for(let i=0;i<rev.length;i++){try{const r=await api('aprobarLimpios',{id:rev[i].ID});n+=+r.aprobados||0}catch(x){e++}const t=$('vl_p');if(t)t.textContent=(i+1)+' de '+rev.length}
+  closeModal();toast(n+' recibo(s) aprobados'+(e?' · '+e+' comisión(es) con error':''),!!e);irTab('viaticos');
+},
+async vDupGlobal(){
+  const l=(A.data.vc||[]).filter(c=>c.Estado!=='ANULADA');if(!l.length)return;
+  modal('<h2 style="margin-top:0">Buscando repetidos…</h2><p class="mut" id="vd_p">0 de '+l.length+'</p>');
+  const todos=[];
+  for(let i=0;i<l.length;i++){try{const r=await api('verComision',{id:l[i].ID});(r.recibos||[]).filter(x=>x.Estado!=='ANULADO'&&x.Estado!=='RECHAZADO').forEach(x=>todos.push({c:l[i].Codigo,e:l[i].Escolta,x}))}catch(_){}const t=$('vd_p');if(t)t.textContent=(i+1)+' de '+l.length}
+  const g={};todos.forEach(o=>{const pv=vNorm(o.x.Proveedor)||vNorm(o.x.NIT),v=vMonto(o.x.Valor);if(!pv||!v)return;(g[pv+'|'+v+'|'+vNorm(o.x.Categoria)]=g[pv+'|'+v+'|'+vNorm(o.x.Categoria)]||[]).push(o)});
+  const dup=Object.values(g).filter(a=>new Set(a.map(o=>o.c)).size>1);
+  modal(`<h2 style="margin-top:0">Recibos repetidos entre comisiones</h2>${dup.length?dup.map(a=>`<div class="item"><b>${esc(a[0].x.Proveedor||'sin proveedor')}</b> · ${vP(vMonto(a[0].x.Valor))}<br>${a.map(o=>`<span style="font-size:13px">${esc(o.c)} · ${esc(o.e)} · ${esc(o.x.Fecha)} · N.º ${o.x.orden} · ${esc(vEstTxt[o.x.Estado]||o.x.Estado)}</span>`).join('<br>')}</div>`).join('')+'<p class="mut" style="font-size:13px">Revisa las fotos: si son el mismo comprobante, anula el repetido.</p>':'<div class="banner ok">✅ No se encontraron recibos repetidos entre comisiones.</div>'}<button class="btn ghost" style="width:100%;margin-top:10px" data-act="cerrarModal">Cerrar</button>`);
+},
 async vLimpios(){try{const r=await api('aprobarLimpios',{id:VT.com});toast(r.aprobados+' recibo(s) aprobados');ACT.vCom({id:VT.com})}catch(e){toast(e.message,true)}},
 async vFisicos(){try{const r=await api('marcarFisico',{comisionId:VT.com});toast(r.n+' recibos marcados como recibidos en físico');ACT.vCom({id:VT.com})}catch(e){toast(e.message,true)}},
 vCerrar(){
   const q=VT.det.comision.cuadre;
   PB=()=>ACT.vCom({id:VT.com});
-  modal(`<h2 style="margin-top:0">Cerrar comisión</h2><p>${q.accion==='DEVOLVER'?`El escolta debe devolver <b>${vP(q.monto)}</b>.`:q.accion==='REEMBOLSAR'?`Debes reembolsarle <b>${vP(q.monto)}</b>.`:'Cuenta cuadrada.'}</p>
+  modal(`<h2 style="margin-top:0">Cerrar comisión</h2>${vChecklist(VT.det)}<p>${q.accion==='DEVOLVER'?`El escolta debe devolver <b>${vP(q.monto)}</b>.`:q.accion==='REEMBOLSAR'?`Debes reembolsarle <b>${vP(q.monto)}</b>.`:'Cuenta cuadrada.'}</p>
   <label>Valor que devolvió ($)</label><input id="vc_dev" inputmode="numeric" value="${q.accion==='DEVOLVER'?q.monto:0}"><label>Valor que se le reembolsó ($)</label><input id="vc_rei" inputmode="numeric" value="${q.accion==='REEMBOLSAR'?q.monto:0}">
   <p class="mut" style="font-size:13px">Al cerrar ya no se pueden cambiar recibos (puedes reabrirla; queda en el registro).</p>
   <div class="row"><button class="btn ok" data-act="vCerrarOk">Cerrar comisión</button><button class="btn ghost" data-act="vCom" data-id="${esc(VT.com)}">Volver</button></div>`);
@@ -1992,10 +2054,10 @@ function vComprimir(file,M,Q){
 }
 VISTAS.viaticos=async function(){
   const [l,f]=await Promise.all([api('listarComisiones',{}),api('verFondo',{})]);A.data.vc=l.comisiones;VT.ads=f.adelantos||[];
-  const por=e=>l.comisiones.filter(c=>e.includes(c.Estado));
-  const fila=c=>`<div class="item"><div class="row"><div class="grow"><b>${esc(c.Codigo)}</b> · ${esc(c.Escolta)}<br><span class="mut">${esc(c.Destino)} · ${esc(c.Desde)} a ${esc(c.Hasta)}</span><br>Anticipo ${vP(c.Anticipo)} · gastado ${vP(c.cuadre.total.declarado)} · ${(()=>{const q=c.cuadre;if(q.total.pendientes){const sd=(Number(c.Anticipo)||0)-(Number(q.total.declarado)||0);return (sd>0?'devolver '+vP(sd):sd<0?'reembolsar '+vP(-sd):'cuadrado')+' <span class="mut">(estimado con lo digitado)</span>'}return q.accion==='DEVOLVER'?'devolver '+vP(q.monto):q.accion==='REEMBOLSAR'?'reembolsar '+vP(q.monto):'cuadrado'})()}${c.vencida?' <span class="badge bad">vencida</span>':''}${c.cuadre.excede>0?` <span class="badge bad">excede anticipo +${vP(c.cuadre.excede)}</span>`:''}${c.cuadre.total.pendientes?` <span class="badge warn">${c.cuadre.total.pendientes} por revisar</span>`:''}</div>${vBadge(c.Estado)}</div><div class="row" style="margin-top:6px"><button class="btn sm" data-act="vCom" data-id="${esc(c.ID)}">Abrir</button>${c.Estado==='CERRADA'&&c.Repuesto!=='SI'?`<button class="btn ghost sm" data-act="vRepuesto" data-id="${esc(c.ID)}">Marcar repuesta al fondo</button>`:''}</div></div>`;
+  const por=e=>l.comisiones.filter(c=>e.includes(c.Estado));const DUPC=vComDup(l.comisiones);
+  const fila=c=>`<div class="item"><div class="row"><div class="grow"><b>${esc(c.Codigo)}</b> · ${esc(c.Escolta)}<br><span class="mut">${esc(c.Destino)} · ${esc(c.Desde)} a ${esc(c.Hasta)}</span><br>Anticipo ${vP(c.Anticipo)} · gastado ${vP(c.cuadre.total.declarado)} · ${(()=>{const q=c.cuadre;if(q.total.pendientes){const sd=(Number(c.Anticipo)||0)-(Number(q.total.declarado)||0);return (sd>0?'devolver '+vP(sd):sd<0?'reembolsar '+vP(-sd):'cuadrado')+' <span class="mut">(estimado con lo digitado)</span>'}return q.accion==='DEVOLVER'?'devolver '+vP(q.monto):q.accion==='REEMBOLSAR'?'reembolsar '+vP(q.monto):'cuadrado'})()}${c.vencida?' <span class="badge bad">vencida</span>':''}${c.cuadre.excede>0?` <span class="badge bad">excede anticipo +${vP(c.cuadre.excede)}</span>`:''}${c.cuadre.total.pendientes?` <span class="badge warn">${c.cuadre.total.pendientes} por revisar</span>`:''}${DUPC[c.ID]?` <span class="badge warn">posible duplicada de ${esc(DUPC[c.ID])}</span>`:''}</div>${vBadge(c.Estado)}</div><div class="row" style="margin-top:6px"><button class="btn sm" data-act="vCom" data-id="${esc(c.ID)}">Abrir</button>${c.Estado==='CERRADA'&&c.Repuesto!=='SI'?`<button class="btn ghost sm" data-act="vRepuesto" data-id="${esc(c.ID)}">Marcar repuesta al fondo</button>`:''}</div></div>`;
   const sec=(t,x)=>`<div class="card"><h2>${t} (${x.length})</h2>${x.length?x.map(fila).join(''):'<p class="mut">Nada por aquí.</p>'}</div>`;
-  $('vista').innerHTML=`<div class="card"><div class="row"><h2 class="grow" style="margin:0">🧾 Viáticos y legalización</h2><button class="btn sm" data-act="vNueva">+ Nueva comisión</button><button class="btn ghost sm" data-act="vCfg">Reglas</button><button class="btn ghost sm" data-act="vCsv">CSV</button></div>
+  $('vista').innerHTML=`${vCola(l.comisiones)}<div class="card"><div class="row"><h2 class="grow" style="margin:0">🧾 Viáticos y legalización</h2><button class="btn sm" data-act="vNueva">+ Nueva comisión</button><button class="btn ghost sm" data-act="vCfg">Reglas</button><button class="btn ghost sm" data-act="vCsv">CSV</button></div>
   ${f.configurado?`<div class="grid2" style="margin-top:10px"><div class="item"><span class="mut">Fondo fijo</span><br><b>${vP(f.fondo)}</b></div><div class="item"><span class="mut">Efectivo esperado en caja</span><br><b>${vP(f.efectivoEsperado)}</b></div><div class="item"><span class="mut">En poder de escoltas</span><br><b>${vP(f.enPoderDeEscoltas)}</b></div><div class="item"><span class="mut">Por reponer (${f.comisionesPorReponer})</span><br><b>${vP(f.porReponer)}</b></div></div><p class="mut" style="font-size:13px">${esc(f.nota)}</p>`:'<p class="mut">Configura el valor del fondo fijo en «Reglas» para ver el cuadre de caja.</p>'}</div>
   <div class="card"><div class="row"><h2 class="grow" style="margin:0">💵 Adelantos (cuando se acaba el fondo)</h2><button class="btn sm" data-act="vAdNuevo">+ Registrar adelanto</button></div>${VT.ads.length?VT.ads.map(a=>`<div class="item"><div class="row"><div class="grow"><b>${vP(a.Monto)}</b> · ${esc(a.Fecha)} · ${esc(a.Concepto)}<br><span class="mut">${a.comisiones} comisión(es) · anticipos entregados ${vP(a.anticipos)} · gastos aprobados ${vP(a.gastosLegalizados)}</span><br>Efectivo esperado: <b>${vP(a.efectivoEsperado)}</b> · Por legalizar: <b>${vP(a.porLegalizar)}</b>${a.comisionesAbiertas?` <span class="badge warn">${a.comisionesAbiertas} abierta(s)</span>`:''}</div><span class="badge ${a.Estado==='ABIERTO'?'warn':'ok'}">${a.Estado==='ABIERTO'?'Por legalizar':'Legalizado'}</span></div><div class="row" style="margin-top:6px;flex-wrap:wrap">${a.Estado==='ABIERTO'?`<button class="btn sm" data-act="vAdCerrar" data-id="${esc(a.ID)}">Legalizar</button><button class="btn ghost sm" data-act="vAdNuevo" data-id="${esc(a.ID)}">Editar</button>`:`<button class="btn ghost sm" data-act="vAdReabrir" data-id="${esc(a.ID)}">Reabrir</button>`}<button class="btn ghost sm" data-act="vAdLista" data-id="${esc(a.ID)}">📄 Lista de facturas por orden</button></div></div>`).join(''):'<p class="mut">Sin adelantos. Regístralo cuando te den el dinero y al crear cada comisión elige que el anticipo sale de ese adelanto.</p>'}</div>
   ${sec('Por revisar',por(['POR_REVISAR']))}${sec('Abiertas (escolta cargando recibos)',por(['ABIERTA']))}${sec('Cerradas',por(['CERRADA']).slice(0,30))}`;
