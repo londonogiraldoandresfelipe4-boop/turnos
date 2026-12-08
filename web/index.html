@@ -251,6 +251,9 @@ const jp=(s,d)=>{try{return JSON.parse(s)??d}catch(e){return d}};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=id=>document.getElementById(id);
 const val=id=>{const e=$(id);return e?e.value.trim():''};
+/* Zona Franca o San Diego => siempre «Movimiento de bodega» (salvo caravana) */
+function tipoPorPunto(punto,tipo){return tipo!=='CARAVANA'&&/zona\s*franca|san\s*diego/i.test(String(punto||''))?'MOVIMIENTO':tipo}
+document.addEventListener('input',e=>{const t=e.target;if(t&&t.classList&&t.classList.contains('pp')){const r=t.closest('tr'),c=r&&r.querySelector('.pc');if(c){const n=tipoPorPunto(t.value,c.value);if(n!==c.value)c.value=n}}});
 const TIPOS={TAT:'TAT (REPCO)',CARAVANA:'Caravana',MOVIMIENTO:'Movimiento de bodega',DISPONIBLE:'Disponible Prosegur'};
 const DIAS=['dom','lun','mar','mié','jue','vie','sáb'];
 const pad=n=>String(n).padStart(2,'0');
@@ -269,11 +272,7 @@ function toast(t,err){const d=document.createElement('div');d.textContent=t;if(e
 let MBACK=null,PB=null;   /* PB: destino de regreso que se anota justo antes de abrir la ventana */
 function modal(html){const pb=PB;PB=null;closeModal();MBACK=pb;const m=document.createElement('div');m.className='modal';m.id='modal';m.innerHTML='<div>'+html+'</div>';m.addEventListener('click',e=>{if(e.target===m)closeModal(true)});document.body.appendChild(m)}
 function closeModal(volver){const m=$('modal');if(m)m.remove();const f=MBACK;MBACK=null;if(volver&&f){try{f()}catch(e){}}}
-function compBloque(total,tope){
-  const c=EST&&EST.comp;
-  if(c){const ok=c.Estado==='ACEPTADA',no=c.Estado==='NEGADA';return `<div class="banner ${ok?'ok':no?'bad':'warn'}" style="margin-top:10px">🛌 Día compensatorio ${esc(fecha(c.Fecha))}: <b>${ok?'APROBADO':no?'NEGADO':'pendiente de respuesta'}</b>${c.Respuesta?'<br>'+esc(c.Respuesta):''}</div>`+(no?`<button class="btn ghost sm" style="margin-top:8px" data-act="abrirComp">Pedir otra fecha</button>`:'')}
-  if(total>tope)return `<div class="banner warn" style="margin-top:10px">Llevas <b>${f1(total-tope)} h extra</b> esta semana. Puedes pedir un día compensatorio a cambio.</div><button class="btn big" style="margin-top:8px" data-act="abrirComp">🛌 Pedir día compensatorio</button>`;
-  return ''}
+function compBloque(total,tope){return ''} /* Compensatorios retirados de la app */
 function barra(v,tope){const p=Math.min(100,v/tope*100);const c=v>tope?'b':v>tope*0.85?'w':'';return `<div class="meter"><i class="${c}" style="width:${p}%"></i></div>`}
 const hcls=(v,tope)=>v>tope?'b':v>tope*0.85?'w':''
 function descargar(nombre,texto,tipo){const b=new Blob([texto],{type:tipo||'text/csv;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=nombre;document.body.appendChild(a);a.click();setTimeout(()=>{a.remove();URL.revokeObjectURL(a.href)},500)}
@@ -1308,7 +1307,7 @@ puntImprimir(){
 },
 /* programación */
 chg_pf(){A.data.pf=val('pf');irTab('prog')},
-lineasProg(){return [...document.querySelectorAll('#progTabla tr[data-esc]')].filter(r=>r.querySelector('.pk').checked).map(r=>({ID:r.dataset.pid,EscoltaID:r.dataset.esc,Hora:r.querySelector('.ph').value,Punto:r.querySelector('.pp').value,Placa:r.querySelector('.pl').value,Tipo:r.querySelector('.pc').value}))},
+lineasProg(){return [...document.querySelectorAll('#progTabla tr[data-esc]')].filter(r=>r.querySelector('.pk').checked).map(r=>({ID:r.dataset.pid,EscoltaID:r.dataset.esc,Hora:r.querySelector('.ph').value,Punto:r.querySelector('.pp').value,Placa:r.querySelector('.pl').value,Tipo:tipoPorPunto(r.querySelector('.pp').value,r.querySelector('.pc').value)}))},
 async guardarProg(){
   const f=val('pf'),ls=ACT.lineasProg();
   if(ls.some(l=>!l.Punto.trim()))return toast('Escribe el punto/ruta de cada escolta marcado',true);
@@ -1410,7 +1409,7 @@ pgContar(){const n=document.querySelectorAll('#progTabla .pk:checked').length,c=
 pgAplicar(){
   const h=val('pg_h'),p=val('pg_p'),t=val('pg_t'),pl=val('pg_l'),rs=[...document.querySelectorAll('#progTabla tr[data-esc]')].filter(r=>r.querySelector('.pk').checked);
   if(!rs.length)return toast('Marca primero a los escoltas (o toca «Marcar todos»)',true);
-  rs.forEach(r=>{if(h)r.querySelector('.ph').value=h;if(p)r.querySelector('.pp').value=p;if(t)r.querySelector('.pc').value=t;if(pl)r.querySelector('.pl').value=pl});
+  rs.forEach(r=>{if(h)r.querySelector('.ph').value=h;if(p)r.querySelector('.pp').value=p;if(t)r.querySelector('.pc').value=t;if(pl)r.querySelector('.pl').value=pl;r.querySelector('.pc').value=tipoPorPunto(r.querySelector('.pp').value,r.querySelector('.pc').value)});
   toast(`Aplicado a ${rs.length} escolta(s). Revisa y toca «Guardar programación».`)
 },
 pgCombo(d){const [h,p,t,pl]=String(d.v).split('|');const set=(i,v)=>{const e=$(i);if(e)e.value=v||''};set('pg_h',h);set('pg_p',p);set('pg_t',t);set('pg_l',pl);ACT.pgAplicar()},
