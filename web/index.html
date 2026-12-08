@@ -839,6 +839,10 @@ async tablero(){
   const d=await api(S.rol==='A'?'tablero':'tableroLectura');A.data.tab=d;
   const ab=d.abiertos;
   let h=`<div class="grid3 card"><div class="kpi"><b>${ab.length}</b><span>En turno</span></div><div class="kpi"><b>${d.cerradosHoy.length}</b><span>Cerrados hoy</span></div><div class="kpi"><b>${d.sinIniciar.length}</b><span>Sin iniciar (prog.)</span></div></div>`;
+  {const cerca=(d.semana||[]).filter(e=>e.total>=d.tope-8).sort((p,q)=>q.total-p.total);
+   if(cerca.length)h+=`<div class="card" style="border-color:var(--warn)"><h2 style="color:var(--warn)">⏱ Cerca del tope (${d.tope} h)</h2>${cerca.map(e=>`<div class="item"><b>${esc(nombreCorto(e.nombre))}</b> <span class="badge ${e.total>=d.tope?'':'warn'}" ${e.total>=d.tope?'style="background:var(--badbg);color:var(--bad)"':''}>${f1(e.total)} h</span> <span class="mut">${e.total>=d.tope?'superó el tope':'faltan '+f1(d.tope-e.total)+' h'}</span></div>`).join('')}</div>`;
+   const cr={};ab.filter(t=>t.Tipo==='CARAVANA').forEach(t=>{const k=String(t.Codigo||'s/n');cr[k]=(cr[k]||0)+1});
+   if(Object.keys(cr).length)h+=`<div class="banner ok">🚚 Caravanas en ruta: ${Object.entries(cr).map(([k,n])=>(k==='s/n'?'sin número':'N° '+esc(k))+' ('+n+' escoltas)').join(' · ')}</div>`}
   if(d.solicitudesPendientes.length&&S.rol==='A')h+=`<div class="banner warn">${d.solicitudesPendientes.length} solicitud(es) de personal pendientes → pestaña Solicitudes</div>`;
   A.data.tel=d.tel||{};
   const pend=(d.sinIniciar||[]).filter(x=>x.Motivo||mins(d.ahora)-mins(x.Hora)>=0).sort((p,q)=>p.Hora<q.Hora?-1:1);
@@ -1144,8 +1148,6 @@ async abrirPunt(){
     <p class="mut" style="font-size:12px;margin:0 0 12px">${esc(AVISO_TARDE)}</p><button class="btn ghost big" data-act="cerrarModal">Cerrar</button>`);
   }catch(e){closeModal();toast(e.message,true)}
 },
-abrirComp(){const t=EST&&EST.tope||60,tot=EST&&EST.semana?EST.semana.total:0,m=new Date(Date.now()+864e5-5*36e5).toISOString().slice(0,10);modal(`<h2 style="margin-top:0">Día compensatorio</h2><p class="mut" style="margin-top:0">Pides un día de descanso a cambio de las horas extra de esta semana (≈ ${f1(Math.max(0,tot-t))} h). El administrador lo aprueba o lo niega.</p><label>Fecha que quieres descansar</label><input type="date" id="cp_f" min="${m}"><label>Nota (opcional)</label><textarea id="cp_n" placeholder="Ej: prefiero un día entre semana"></textarea><br><button class="btn big" id="cp_go" data-act="enviarComp">Enviar solicitud</button><button class="btn ghost big" style="margin-top:8px" data-act="cerrarModal">Cancelar</button>`)},
-async enviarComp(){const f=val('cp_f');if(!f)return toast('Elige la fecha',true);const b=$('cp_go');b.disabled=true;try{await api('pedirCompensatorio',{fecha:f,nota:val('cp_n')});closeModal();toast('Solicitud enviada al administrador');cargaEsc(true)}catch(e){toast(e.message,true);b.disabled=false}},
 abrirCambio(){
   modal(`<h2 style="margin-top:0">Solicitar cambio / otra área</h2><p class="mut" style="margin-top:0">El administrador recibe tu solicitud. Cuando la apruebe podrás iniciar el turno en esa área.</p><label>Área a la que pasas</label><select id="cb_tipo">${formTipos()}</select><label>Lugar / ruta</label><input id="cb_lugar" placeholder="Ej: Bodega Funza"><label>Motivo (opcional)</label><textarea id="cb_nota"></textarea><br><button class="btn big" id="cb_go" data-act="enviarCambio">Enviar solicitud</button>`);
 },
