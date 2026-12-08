@@ -90,3 +90,27 @@ test('número de caravana: se lee de la nota', () => {
   assert.strictEqual(carNum({ Nota: '' }), '');
   assert.strictEqual(numCaravana_('caravana n° 12'), '12');
 });
+
+/* ---------- PIN: la mejora de hash no cambia el PIN ni invalida sesiones ---------- */
+const crypto = require('crypto');
+const PIM = 'pimienta-de-prueba';
+const hashV1 = (salt, pin) => crypto.createHash('sha256').update(salt + ':' + pin).digest('hex');
+const hashV2 = (salt, pin) => crypto.createHmac('sha256', PIM).update(salt + ':' + pin).digest('hex');
+function pinOk(f, pin) {
+  const ph = String(f.PinHash), k = ph.indexOf('$');
+  if (k > 0) return ph.slice(k + 1) === hashV2(f.Salt, pin);
+  if (hashV1(f.Salt, pin) !== ph) return false;
+  f.PinHash = ph.slice(0, 8) + '$' + hashV2(f.Salt, pin); return true;
+}
+test('PIN: un PIN antiguo entra y se actualiza conservando los 8 primeros caracteres (la sesión no cambia)', () => {
+  const f = { Salt: 'abc', PinHash: hashV1('abc', '123456') }, ph8 = f.PinHash.slice(0, 8);
+  assert.ok(pinOk(f, '123456'));
+  assert.strictEqual(f.PinHash.slice(0, 8), ph8);
+  assert.ok(f.PinHash.includes('$'));
+  assert.ok(pinOk(f, '123456'));          // ya en hash nuevo sigue entrando
+  assert.ok(!pinOk(f, '654321'));
+});
+test('PIN: un PIN incorrecto no cambia nada', () => {
+  const f = { Salt: 'abc', PinHash: hashV1('abc', '123456') }, antes = f.PinHash;
+  assert.ok(!pinOk(f, '000000')); assert.strictEqual(f.PinHash, antes);
+});
