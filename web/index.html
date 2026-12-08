@@ -289,14 +289,14 @@ function precalentarPos(){if(!(POS_MEM&&Date.now()-POS_MEM.t<45000)){const m=POS
 async function notificar(t,b){try{toast(t+(b?': '+b:''));if(navigator.vibrate)navigator.vibrate([200,100,200]);if('Notification' in window&&Notification.permission==='granted'){const reg=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();if(reg)reg.showNotification(t,{body:b||'',icon:'icon-192.png',badge:'icon-192.png'});else new Notification(t,{body:b||'',icon:'icon-192.png'})}}catch(e){}}
 
 /* ================= estado y API ================= */
-let S={api:LS('rt_api')||'',token:'',rol:'',id:'',nombre:'',cfg:{}};
+let S={api:LS('rt_api')||'',token:'',rol:'',id:'',nombre:'',cfg:{},vista:''};  /* vista: 'L' (Luz, Coordinadora) o 'G' (Luis Aranda, Gerencia) = acceso de SOLO consulta; en pantalla se dibuja como administrador y el servidor solo deja pasar lecturas */
 const ses=jp(LS('rt_s'),null);
 if(ses&&ses.token){Object.assign(S,ses)}
 let Q=jp(LS('rt_q'),[]);
 const saveQ=()=>LS('rt_q',JSON.stringify(Q));
-const saveS=()=>LS('rt_s',S.token?JSON.stringify({token:S.token,rol:S.rol,id:S.id,nombre:S.nombre,cfg:S.cfg}):null);
+const saveS=()=>LS('rt_s',S.token?JSON.stringify({token:S.token,rol:S.rol,id:S.id,nombre:S.nombre,cfg:S.cfg,vista:S.vista}):null);
 let online=true;
-const APP_VERSION='2026.12.06-control1';
+const APP_VERSION='2026.12.08-accesos1';
 const DEV=(()=>{let d=LS('rt_dev');if(!d){d=Math.random().toString(36).slice(2,12)+Date.now().toString(36);LS('rt_dev',d)}return d})();
 let QE=jp(LS('rt_qe'),[]); /* registros que el servidor rechazó: NO se borran, quedan para revisar */
 const saveQE=()=>LS('rt_qe',JSON.stringify(QE));
@@ -306,7 +306,11 @@ const ES_APK=(()=>{try{const C=window.Capacitor;return !!(C&&C.isNativePlatform&
 const LECT=/^(ver|listar|listaEscoltas|pulso$|miEstado|libroEstado|resumen|reporte|puntualidad|saludSistema|ping|estadoAdmin|ejecutivo|cargar|exportar|sugerir|ntfyInfo)/;
 let FALLAS=0;
 const RC=new Map(),RCX=/^(pulso|miEstado|ping|saludSistema|estadoAdmin|libroEstado|verMiComparendo)/;  /* lecturas que sí deben ir siempre frescas */
+/* Acciones de LECTURA que puede pedir cada acceso de consulta (el servidor las vuelve a verificar: esta lista solo evita pedir lo que va a rechazar) */
+const VISTA_OK={L:'pulso,tablero,tableroLectura,listarCaravanas,listarTurnos,listarParadas,listarMovimientos,listarEscoltas,listarProgramacion,verRastro,listarComisiones,verComision,verFoto,exportarViaticos,cambiarClaveVista'.split(',')};
+VISTA_OK.G=VISTA_OK.L.concat('ejecutivo,resumenHoras,resumenPeso,reportePuntualidad,puntualidadEquipo,listarSolicitudes,listarDescanso,verFondo,verCaja,exportarCaja,fotoCaja,pendientesCaja,verCuadre,exportarCuadre,exportar,eventosGeo'.split(','));
 function api(action,payload,publico,ms){
+  if(S.vista&&!publico&&!(VISTA_OK[S.vista]||[]).includes(action))return Promise.reject(Object.assign(new Error('Tu acceso es solo de consulta.'),{ro:true}));
   const lect=LECT.test(action);
   if(!lect){RC.clear();return api0(action,payload,publico,ms)}  /* una escritura invalida todo lo guardado */
   if(RCX.test(action))return api0(action,payload,publico,ms);
@@ -503,7 +507,7 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').then(r
 window.addEventListener('online',()=>{online=true;flush();pintaEstado()});
 window.addEventListener('offline',()=>{online=false;pintaEstado()});
 
-function salir(silencio){S.token='';S.rol='';S.id='';S.nombre='';saveS();LS('rt_est',null);clearInterval(T.pulso);clearInterval(T.tic);if(!silencio)toast('Sesión cerrada');vistaLogin()}
+function salir(silencio){S.token='';S.rol='';S.id='';S.nombre='';S.vista='';saveS();LS('rt_est',null);clearInterval(T.pulso);clearInterval(T.tic);if(!silencio)toast('Sesión cerrada');vistaLogin()}
 const T={};
 function arrancar(){
   if(!S.api)return vistaConfigApi();
@@ -525,11 +529,11 @@ async function vistaLogin(){
   pintaLogin();
   try{
     const [l,a]=await Promise.all([api('listaEscoltas',{},true),api('estadoAdmin',{},true)]);
-    LOGIN.lista=l.escoltas;LOGIN.adminCreado=a.adminCreado;$('op').textContent=l.operacion||'';pintaLogin();
+    LOGIN.lista=l.escoltas;LOGIN.adminCreado=a.adminCreado;LOGIN.vista={L:!!a.vistaL,G:!!a.vistaG};$('op').textContent=l.operacion||'';pintaLogin();
   }catch(e){const b=$('loginBox');if(b)b.innerHTML=`<div class="banner bad">${e.offline?'No hay conexión con el sistema. Revisa tu internet.':esc(e.message)}</div><button class="btn" data-act="reintentarLogin">Reintentar</button>`}
 }
 function pintaLogin(){
-  $('rolTabs').innerHTML=[['E','Escolta'],['R','Refuerzo'],['A','Administrador'],['C','Central']].map(([k,n])=>`<button class="${LOGIN.rol===k?'on':''}" data-act="rolLogin" data-r="${k}">${n}</button>`).join('');
+  $('rolTabs').innerHTML=[['E','Escolta'],['R','Refuerzo'],['A','Administrador'],['C','Central'],['L','Coordinadora'],['G','Gerencia']].map(([k,n])=>`<button class="${LOGIN.rol===k?'on':''}" data-act="rolLogin" data-r="${k}">${n}</button>`).join('');
   const b=$('loginBox');if(!LOGIN.lista&&LOGIN.rol!=='R'){b.innerHTML='<p class="mut">Cargando…</p>';return}
   if(LOGIN.rol==='R'){
     if(LOGIN.refModo==='reg')b.innerHTML=`<div class="banner ok">🛡️ <b>Refuerzo Prosegur</b><br>Regístrate una sola vez con tu nombre y cédula. Luego entras con cédula y PIN para iniciar y cerrar tu turno.</div>
@@ -551,13 +555,28 @@ function pintaLogin(){
    <p style="text-align:center;margin:12px 0 0"><button class="btn ghost sm" data-act="crearClaveVista">¿Olvidaste tu PIN? Recupéralo tú mismo</button></p>`;
   else if(LOGIN.rol==='A')b.innerHTML=`${LOGIN.adminCreado?'':'<div class="banner warn">Primera vez: la clave que escribas ahora será la clave de administrador (mínimo 6 caracteres).</div>'}
    <label>${LOGIN.adminCreado?'Clave de administrador':'Crea la clave de administrador'}</label><input id="lg_clave" type="password" autocomplete="current-password"><br><button class="btn big" data-act="entrarA">${LOGIN.adminCreado?'Entrar':'Crear y entrar'}</button>`;
+  else if(LOGIN.rol==='L'||LOGIN.rol==='G'){
+    const r=LOGIN.rol,nom=r==='L'?'Luz · Coordinadora':'Luis Aranda · Gerencia',act=!!(LOGIN.vista||{})[r],modo=LOGIN.vModo&&LOGIN.vModo[r]||(act?'ing':'act');
+    const que=r==='L'?'caravanas, viáticos y recibos que suben los escoltas':'toda la gestión: caravanas, plantilla fija, personal de apoyo, viáticos, caja y horas';
+    if(modo==='act')b.innerHTML=`<div class="banner ok">👁 <b>${nom}</b><br>Acceso de <b>solo consulta</b> a ${que}.<br>Primera vez: escribe el código que te dio el administrador y crea <b>tu propia clave</b>; nadie más la conoce.</div>
+     <label>Código de activación (8 números)</label><input id="lv_cod" inputmode="numeric" maxlength="9" autocomplete="one-time-code" placeholder="00000000">
+     <label>Crea tu clave (mínimo 8, con letras y números)</label><input id="lv_c1" type="password" autocomplete="new-password">
+     <label>Repite tu clave</label><input id="lv_c2" type="password" autocomplete="new-password"><br>
+     <button class="btn big ok" data-act="activarV">Activar y entrar</button>
+     ${act?`<p style="text-align:center;margin:12px 0 0"><button class="btn ghost sm" data-act="vModo" data-m="ing">Ya tengo clave: entrar</button></p>`:''}`;
+    else b.innerHTML=`<div class="banner">👁 <b>${nom}</b>: acceso de solo consulta.</div>
+     <label>Tu clave</label><input id="lg_clave" type="password" autocomplete="current-password"><br><button class="btn big" data-act="entrarV">Entrar</button>
+     <p style="text-align:center;margin:12px 0 0"><button class="btn ghost sm" data-act="vModo" data-m="act">Olvidé mi clave / tengo un código nuevo</button></p>`;
+  }
   else b.innerHTML=`<label>Clave de la Central</label><input id="lg_clave" type="password"><br><button class="btn big" data-act="entrarC">Entrar</button>`;
   if(LOGIN.rol==='E')ACT.chg_login();
 }
 async function entrar(action,payload){
   try{
     const d=await api(action,payload,true);
-    S.token=d.token;S.rol=d.rol;S.id=d.id||d.rol;S.nombre=d.nombre;S.cfg=d.config||{};saveS();arrancar();
+    S.token=d.token;S.rol=d.rol;S.id=d.id||d.rol;S.nombre=d.nombre;S.cfg=d.config||{};S.vista='';
+    if(d.rol==='L'||d.rol==='G'){S.vista=d.rol;S.rol='A'}  /* acceso de consulta: se dibuja como administrador, pero el servidor solo le deja leer */
+    saveS();arrancar();
   }catch(e){toast(e.message,true)}
 }
 
@@ -659,13 +678,30 @@ const TABS_A=[['Resumen',[['ejecutivo','Ejecutivo','📊'],['tablero','Tablero',
 const TABS_C=[['Menú',[['ejecutivo','Ejecutivo','📊'],['tablero','Tablero','🧭'],['peso','Peso movido','⚖️'],['prog','Programación','📅'],['solic','Solicitar personal','📨'],['docs','Documentos','📄']]]];
 function vistaAdmin(){
   A.tab='tablero';
-  $('root').innerHTML=`<header><h1>${S.rol==='A'?'Administrador':'Central'}<small>${esc(S.cfg.operacion||'')}</small></h1><button data-act="salir">Salir</button></header><main><div id="estado"></div><div class="tabs" id="tabs"></div><div id="vista"></div></main>`;
-  pintaTabs();irTab(A.tab);
+  $('root').innerHTML=`<header><h1>${S.vista==='L'?'Luz · Coordinadora':S.vista==='G'?'Luis Aranda · Gerencia':S.rol==='A'?'Administrador':'Central'}<small>${esc(S.cfg.operacion||'')}${S.vista?' · solo consulta':''}</small></h1>${S.vista?'<button data-act="vClave">🔑 Mi clave</button>':''}<button data-act="salir">Salir</button></header><main><div id="estado"></div><div class="tabs" id="tabs"></div><div id="vista"></div></main>`;
+  ocultaEscritura();pintaTabs();irTab(A.tab);
   clearInterval(T.pulso);pulsoVisto=null;T.pulso=setInterval(pulsoAdm,60000);pulsoAdm();
   clearInterval(T.gps);T.gps=setInterval(()=>{const ab=(A.data.tab||{}).abiertos||[];if(A.tab==='tablero'&&!$('modal')&&S.token&&ab.some(x=>x.Tipo==='CARAVANA'))VISTAS.tablero().catch(()=>{})},180000);
   if(S.impPend){const c=S.impPend;S.impPend=null;if(S.rol!=='A')toast('Entra como administrador para importar la programación del Asistente',true);else setTimeout(()=>{irTab('prog');setTimeout(()=>{ACT.impAbrir();const t=$('imp_c');if(t){t.value=c;ACT.impVer()}},500)},300)}
 }
-function pintaTabs(){const l=S.rol==='A'?TABS_A:TABS_C,el=$('tabs');el.classList.add('nav');el.innerHTML=l.map(([g,it])=>`<div class="tg${it.some(x=>x[0]===A.tab)?' cur':''}">${l.length>1?`<span class="tgl">${g}</span>`:''}<div class="tgb">${it.map(([k,n,ic])=>`<button class="${A.tab===k?'on':''}" data-act="tab" data-t="${k}"><span class="ic">${ic}</span>${n}</button>`).join('')}</div></div>`).join('')}
+/* Accesos de consulta. Luz (Coordinadora): caravanas, viáticos y recibos. Luis Aranda (Gerencia): todo lo de gestión, sin ajustes ni datos personales (documentos, comparendos). */
+const TABS_L=[['Caravanas y viáticos',[['tablero','Tablero','🧭'],['turnos','Turnos','🕒'],['prog','Programación','📅'],['viaticos','Viáticos y recibos','🧾']]]];
+const TABS_G=[['Resumen',[['ejecutivo','Ejecutivo','📊'],['tablero','Tablero','🧭']]],['Operación',[['turnos','Turnos','🕒'],['prog','Programación','📅'],['solic','Solicitudes','📨'],['peso','Peso movido','⚖️']]],['Personal',[['escoltas','Escoltas','👥'],['horas','Horas','⏱️'],['punt','Puntualidad','✅']]],['Dinero',[['viaticos','Viáticos','🧾'],['caja','Caja','💵'],['cuadre','Cuadre','🧮']]]];
+/* En los accesos de consulta se esconden los botones que cambian algo (el servidor igual los rechaza): los que llaman a una acción de escritura y los que abren formularios para crear o editar */
+const RO_ABRE=/^(borrar|nuevo|nueva|edit|guardar|add|reset|resp|liberar|libro|clave|pedirClave|cargar|cerrarAdmin|cvAsignar|dc(Programar|Preguntar)|imp[A-Z]|archGo|rpPon|pgAplicar|permisoNotif|ntfyOk|vNueva|vCfg|vAd(Nuevo|Reabrir|Cerrar|Ok)|vAnular|vCerrar|vDecidir|vEditar|vFisicos|vLimpios|vReabrir|vRepuesto|vPick|vEnviar|cj(Acuse|Anular|Arqueo|Comp|Guardar|Nuevo)|cd(Ajuste|Anular|Apertura|Cerrar|Lote|Ligar|Nueva|Quitar|Guardar))/;
+function ocultaEscritura(){
+  let st=$('roCss');
+  if(!S.vista){if(st)st.textContent='';return}
+  const ok=new Set(VISTA_OK[S.vista]||[]),sel=[];
+  Object.keys(ACT).forEach(k=>{
+    let w=RO_ABRE.test(k);
+    if(!w){try{w=[...String(ACT[k]).matchAll(/api\('([A-Za-z]+)'/g)].some(m=>!ok.has(m[1])&&!/^(ping|estadoAdmin|listaEscoltas)$/.test(m[1]))}catch(_){}}
+    if(w)sel.push('[data-act="'+k+'"]');
+  });
+  if(!st){st=document.createElement('style');st.id='roCss';document.head.appendChild(st)}
+  st.textContent=sel.length?sel.join(',')+'{display:none!important}':'';
+}
+function pintaTabs(){const l=S.vista==='L'?TABS_L:S.vista==='G'?TABS_G:S.rol==='A'?TABS_A:TABS_C,el=$('tabs');el.classList.add('nav');el.innerHTML=l.map(([g,it])=>`<div class="tg${it.some(x=>x[0]===A.tab)?' cur':''}">${l.length>1?`<span class="tgl">${g}</span>`:''}<div class="tgb">${it.map(([k,n,ic])=>`<button class="${A.tab===k?'on':''}" data-act="tab" data-t="${k}"><span class="ic">${ic}</span>${n}</button>`).join('')}</div></div>`).join('')}
 const VC={};  /* última pantalla pintada de cada pestaña (solo en memoria, de esta sesión) */
 function irTab(t){
   const ant=A.tab;if(ant&&ant!==t&&$('vista')&&$('vista').dataset.tab===ant&&!/Cargando…/.test($('vista').innerHTML))VC[ant]={h:$('vista').innerHTML,t:Date.now()};
@@ -859,17 +895,17 @@ async tablero(){
   const lineaP=(x,f)=>{const en=d.abiertos.some(t=>t.EscoltaID===x.EscoltaID),ce=d.cerradosHoy.some(t=>t.EscoltaID===x.EscoltaID);const st=f!==d.hoy?'':en?'<span class="badge ok">en turno</span>':ce?'<span class="badge">cerró turno</span>':estIni(x,d);return `<div class="item" style="padding:6px 0"><div class="row"><div class="grow"><b>${esc(nombreCorto(x.Escolta))}</b> · ${esc(x.Hora)} · ${esc(x.Punto)} ${x.Placa?esc(x.Placa):''} ${st} ${x.Estado==='CONFIRMADA'?'<span class="badge ok">confirmó</span>':'<span class="badge warn">sin confirmar</span>'}</div>${waBtn(x.EscoltaID,x.Escolta)}</div></div>`};
   h+=`<div class="card"><h2>Programación de hoy y mañana</h2>${[d.hoy,addD(d.hoy,1)].map(f=>{const l=(d.programacion||[]).filter(x=>x.Fecha===f).sort((p,q)=>p.Hora<q.Hora?-1:1);return `<div style="margin:12px 0 2px;font-weight:700;font-size:17px">${f===d.hoy?'HOY':'MAÑANA'} · ${fecha(f)} <span class="mut">(${l.length})</span></div>`+(ORD_T.map(k=>{const g=l.filter(x=>(x.Tipo||'TAT')===k);return g.length?gh(k,g.length)+g.map(x=>lineaP(x,f)).join(''):''}).join('')||'<p class="mut" style="margin:0 0 6px">Nadie programado.</p>')}).join('')}</div>`;
   if(S.rol==='C')h+=cajaNtfy(d.ntfy,'Así te llegan las respuestas a tus solicitudes aunque la app esté cerrada.');
-  if(S.rol==='A'&&(d.actividad||[]).length)h+=`<div class="card"><h2>Actividad reciente</h2>${d.actividad.map(e=>{const [m,q,a,dt]=e.split('|');const [t]=titEvento(e);return `<div class="item" style="padding:6px 0"><span class="mut">${esc(m.slice(5,16))}</span> · <b>${esc(t)}</b> <span class="mut">${esc(dt)}</span></div>`}).join('')}</div>`;
+  if(S.rol==='A'&&!S.vista&&(d.actividad||[]).length)h+=`<div class="card"><h2>Actividad reciente</h2>${d.actividad.map(e=>{const [m,q,a,dt]=e.split('|');const [t]=titEvento(e);return `<div class="item" style="padding:6px 0"><span class="mut">${esc(m.slice(5,16))}</span> · <b>${esc(t)}</b> <span class="mut">${esc(dt)}</span></div>`}).join('')}</div>`;
   h+=`<div class="card"><h2>Horas de la semana (tope ${d.tope} h)</h2>${d.semana.map(e=>`<div class="item"><div class="row"><b class="grow">${esc(nombreCorto(e.nombre))} ${e.enTurno?'<span class="badge ok">en turno</span>':''}</b><span class="hh ${hcls(e.total,d.tope)}">${f1(e.total)}<small>H</small>${e.total>d.tope?`<em>+${f1(e.total-d.tope)}</em>`:''}</span></div>${barra(e.total,d.tope)}<div class="sub-h"><span>REPCO ${f1(e.repco)}</span><span>Prosegur ${f1(e.prosegur)}</span></div></div>`).join('')}</div>`;
-  $('vista').innerHTML=h+(S.rol==='A'?'<div id="saludBox"></div>':'');if(S.rol==='A')setTimeout(()=>{if($('saludBox'))pintaSalud()},12000);
+  $('vista').innerHTML=h+(S.rol==='A'&&!S.vista?'<div id="saludBox"></div>':'');if(S.rol==='A'&&!S.vista)setTimeout(()=>{if($('saludBox'))pintaSalud()},12000);
 },
 async turnos(){
   if(!A.data.tf)A.data.tf={desde:addD(hoyL(),-6),hasta:hoyL(),escoltaId:''};
   const f=A.data.tf;
-  const [esc_,tt]=await Promise.all([api('listarEscoltas'),api('listarTurnos',f)]);A.data.escoltas=esc_.escoltas;A.data.turnos=tt.turnos;
-  $('vista').innerHTML=`<div class="card"><h2>Filtros de turnos</h2><div class="grid3"><div><label>Desde</label><input type="date" id="tf_d" value="${f.desde}"></div><div><label>Hasta</label><input type="date" id="tf_h" value="${f.hasta}"></div><div><label>Escolta</label><select id="tf_e"><option value="">Todos</option>${esc_.escoltas.map(e=>`<option value="${esc(e.ID)}" ${f.escoltaId===e.ID?'selected':''}>${esc(nombreCorto(e.Nombre))}</option>`).join('')}</select></div></div>
+  const [esc_,tt]=await Promise.all([api('listarEscoltas'),api('listarTurnos',{desde:f.desde,hasta:f.hasta,escoltaId:f.escoltaId})]);A.data.escoltas=esc_.escoltas;A.data.turnos=tt.turnos;const tipoF=f.tipo||'',lista=tt.turnos.filter(t=>!tipoF||t.Tipo===tipoF);
+  $('vista').innerHTML=`<div class="card"><h2>Filtros de turnos</h2><div class="grid3"><div><label>Desde</label><input type="date" id="tf_d" value="${f.desde}"></div><div><label>Hasta</label><input type="date" id="tf_h" value="${f.hasta}"></div><div><label>Escolta</label><select id="tf_e"><option value="">Todos</option>${esc_.escoltas.map(e=>`<option value="${esc(e.ID)}" ${f.escoltaId===e.ID?'selected':''}>${esc(nombreCorto(e.Nombre))}</option>`).join('')}</select></div><div><label>Tipo</label><select id="tf_t"><option value="">Todos</option>${Object.keys(TIPOS).map(k=>`<option value="${esc(k)}" ${tipoF===k?'selected':''}>${esc(TIPOS[k])}</option>`).join('')}</select></div></div>
   <div class="row" style="margin-top:10px"><button class="btn sm" data-act="filtrarTurnos">Buscar</button><button class="btn ok sm" data-act="nuevoTurno">+ Turno manual</button></div></div>
-  <div class="card"><h2>Turnos registrados</h2><div class="scroll"><table><tr><th>Fecha</th><th>Escolta</th><th>Tipo</th><th>Horario</th><th>Horas</th><th></th></tr>${tt.turnos.map(t=>`<tr><td>${fecha(t.Fecha)}</td><td>${esc(nombreCorto(t.Escolta))}<br><span class="mut">${esc(t.Vehiculo)} ${esc(t.ZonaRuta)}</span>${t.AlertaIni?`<br><span style="color:var(--warn);font-size:12px">⚠ ${esc(t.AlertaIni)}</span>`:''}${t.Origen==='APP-SIN SEÑAL'?'<br><span class="badge warn">sin señal</span>':''}</td><td>${esc(TIPOS[t.Tipo]||t.Tipo)}</td><td>${hm(t.Inicio)}–${t.Fin?hm(t.Fin)+(t.Fin.slice(0,10)!==t.Inicio.slice(0,10)?' (+1)':''):'<span class="badge ok">abierto</span>'}</td><td>${f1(t.horas)}</td><td><button class="btn ghost sm" data-act="editarTurno" data-id="${esc(t.ID)}">Editar</button></td></tr>`).join('')||'<tr><td colspan="6" class="mut">Sin turnos en ese rango.</td></tr>'}</table></div></div>`;
+  <div class="card"><h2>Turnos registrados</h2><div class="scroll"><table><tr><th>Fecha</th><th>Escolta</th><th>Tipo</th><th>Horario</th><th>Horas</th><th></th></tr>${lista.map(t=>`<tr><td>${fecha(t.Fecha)}</td><td>${esc(nombreCorto(t.Escolta))}<br><span class="mut">${esc(t.Vehiculo)} ${esc(t.ZonaRuta)}</span>${t.AlertaIni?`<br><span style="color:var(--warn);font-size:12px">⚠ ${esc(t.AlertaIni)}</span>`:''}${t.Origen==='APP-SIN SEÑAL'?'<br><span class="badge warn">sin señal</span>':''}</td><td>${esc(TIPOS[t.Tipo]||t.Tipo)}</td><td>${hm(t.Inicio)}–${t.Fin?hm(t.Fin)+(t.Fin.slice(0,10)!==t.Inicio.slice(0,10)?' (+1)':''):'<span class="badge ok">abierto</span>'}</td><td>${f1(t.horas)}</td><td><button class="btn ghost sm" data-act="editarTurno" data-id="${esc(t.ID)}">Editar</button></td></tr>`).join('')||'<tr><td colspan="6" class="mut">Sin turnos en ese rango.</td></tr>'}</table></div></div>`;
 },
 async prog(){
   if(!A.data.pf)A.data.pf=addD(hoyL(),1);
@@ -994,7 +1030,7 @@ async export(){
 },
 async ajustes(){
   const [c,g,nt]=await Promise.all([api('verConfig'),api('listarGeocercas'),api('ntfyInfo').catch(()=>null)]);A.data.nt=nt;A.cfg=c.config;A.data.geo=g.geocercas;
-  const k=c.config;setTimeout(()=>ACT.libroCargar&&ACT.libroCargar(),0);setTimeout(()=>ACT.archCargar&&ACT.archCargar(),300);
+  const k=c.config;setTimeout(()=>ACT.libroCargar&&ACT.libroCargar(),0);setTimeout(()=>ACT.vistasCargar&&ACT.vistasCargar(),0);setTimeout(()=>ACT.archCargar&&ACT.archCargar(),300);
   const enlace=location.origin.startsWith('http')?location.origin+location.pathname+'#api='+encodeURIComponent(S.api):'';
   $('vista').innerHTML=`<div class="card"><h2>Enlace para los escoltas</h2><p class="mut" style="margin-top:0">Envíalo por WhatsApp. Al abrirlo queda configurado y se puede instalar en la pantalla de inicio.</p><code>${esc(enlace)}</code><br><br><div class="row"><button class="btn sm" data-act="copiar" data-v="${esc(enlace)}">Copiar</button><a class="btn ghost sm" target="_blank" rel="noopener" href="${esc(wa('',`Registro de turnos: abre este enlace, elige tu nombre y escribe tu PIN. Luego "Agregar a pantalla de inicio".\n${enlace}`))}">Enviar por WhatsApp</a></div></div>
   <div class="card"><h2>Enlace para refuerzos Prosegur</h2><p class="mut" style="margin-top:0">Los refuerzos no son fijos: con este enlace ellos mismos se registran (nombre y cédula) y quedan con inicio y cierre de turno controlados (turno para REPCO, también en el libro TAT/Caravanas). Aparecen en Escoltas con la marca «refuerzo».</p><code>${esc(refLink())}</code><br><br><div class="row"><button class="btn sm" data-act="copiar" data-v="${esc(refLink())}">Copiar</button><a class="btn ghost sm" target="_blank" rel="noopener" href="${esc(wa('',`Refuerzo Prosegur REPCO: abre este enlace, regístrate con tu nombre y cédula y crea tu PIN. Al llegar al punto inicia tu turno en la app y comunícate con la Central REPCO 3043901198. Mantén la ubicación activa y reporta salida, llegada y novedades.\n${refLink()}`))}">Enviar por WhatsApp</a></div></div>
@@ -1032,7 +1068,8 @@ ${nt?`<div class="card"><h2>Avisos al celular (gratis, con la app cerrada)</h2><
   <b>Tu código (administrador)</b><br><code>${esc(nt.admin)}</code><div class="row" style="margin:6px 0 12px"><button class="btn sm" data-act="copiar" data-v="${esc(nt.admin)}">Copiar</button><a class="btn ghost sm" href="ntfy://ntfy.sh/${esc(nt.admin)}">Abrir en ntfy</a></div>
   <b>Código de la Central</b><br><code>${esc(nt.central)}</code><div class="row" style="margin:6px 0 12px"><a class="btn ok sm" target="_blank" rel="noopener" href="${esc(wa(k.tel_central,`Para recibir avisos en tu celular: instala la app gratuita "ntfy", toca + y escribe este código: ${nt.central}`))}">Enviar a la Central</a></div>
   <b>Escoltas</b> <span class="mut">(también lo ven en su app)</span>${nt.escoltas.map(e=>`<div class="item" style="padding:6px 0"><div class="row"><span class="grow">${esc(nombreCorto(e.Nombre))}</span><a class="btn ok sm" target="_blank" rel="noopener" href="${esc(wa(e.Telefono,`Para recibir avisos de turnos en tu celular: instala la app gratuita "ntfy", toca + y escribe este código: ${e.topic}`))}">Enviar código</a></div></div>`).join('')}</div>`:''}
-  <div class="card"><h2>Claves</h2><div class="row"><button class="btn ghost sm" data-act="claveCentral">${c.centralConfigurada?'Cambiar':'Crear'} clave de la Central</button><button class="btn ghost sm" data-act="claveAdmin">Cambiar mi clave</button><button class="btn ghost sm" data-act="permisoNotif">Activar avisos del celular</button></div></div>`;
+  <div class="card"><h2>Claves</h2><div class="row"><button class="btn ghost sm" data-act="claveCentral">${c.centralConfigurada?'Cambiar':'Crear'} clave de la Central</button><button class="btn ghost sm" data-act="claveAdmin">Cambiar mi clave</button><button class="btn ghost sm" data-act="permisoNotif">Activar avisos del celular</button></div></div>
+  <div class="card" id="vistasBox"><h2>Accesos de consulta</h2><p class="mut">Cargando…</p></div>`;
 }
 };
 
@@ -1102,6 +1139,15 @@ chg_login(){const id=val('lg_id'),box=$('lg_nueva');if(!box)return;const e=(LOGI
 entrarE(){const id=val('lg_id'),pin=val('lg_pin');if(!id||!pin)return toast('Elige tu nombre y escribe el PIN',true);LS('rt_ult',id);entrar('loginEscolta',{id,pin})},
 entrarA(){entrar('loginAdmin',{clave:$('lg_clave').value})},
 entrarC(){entrar('loginCentral',{clave:$('lg_clave').value})},
+vModo(d){LOGIN.vModo=LOGIN.vModo||{};LOGIN.vModo[LOGIN.rol]=d.m;pintaLogin()},
+entrarV(){const clave=$('lg_clave').value;if(!clave)return toast('Escribe tu clave',true);entrar('loginVista',{rol:LOGIN.rol,clave})},
+activarV(){const codigo=val('lv_cod').replace(/\D/g,''),c1=$('lv_c1').value,c2=$('lv_c2').value;
+  if(codigo.length!==8)return toast('El código tiene 8 números',true);
+  if(c1.length<8||!/[A-Za-z]/.test(c1)||!/\d/.test(c1))return toast('La clave debe tener mínimo 8 caracteres, con letras y números',true);
+  if(c1!==c2)return toast('Las dos claves no coinciden',true);
+  entrar('activarVista',{rol:LOGIN.rol,codigo,clave:c1})},
+vClave(){modal(`<h2 style="margin-top:0">Cambiar mi clave</h2><label>Clave actual</label><input id="vc_a" type="password" autocomplete="current-password"><label>Clave nueva (mínimo 8, con letras y números)</label><input id="vc_n" type="password" autocomplete="new-password"><label>Repite la clave nueva</label><input id="vc_n2" type="password" autocomplete="new-password"><br><button class="btn big" data-act="vClaveOk">Guardar</button> <button class="btn ghost big" data-act="cerrarModal">Cancelar</button>`)},
+async vClaveOk(){const a=$('vc_a').value,n=$('vc_n').value;if(n!==$('vc_n2').value)return toast('Las dos claves nuevas no coinciden',true);if(n.length<8||!/[A-Za-z]/.test(n)||!/\d/.test(n))return toast('La clave nueva debe tener mínimo 8 caracteres, con letras y números',true);try{const r=await api('cambiarClaveVista',{actual:a,nueva:n});S.token=r.token;saveS();closeModal();toast('Clave cambiada')}catch(e){toast(e.message,true)}},
 salir(){if(Q.some(x=>x.uid===S.id)&&!confirm('Hay registros sin enviar. Si sales, siguen guardados y se enviarán cuando vuelvas a entrar. ¿Salir?'))return;salir()},
 enviarCola(){flush()},
 verQE(){const l=QE.filter(x=>x.uid===S.id);if(!l.length)return closeModal();modal(`<h2 style="margin-top:0">Registros que no se guardaron</h2><p class="mut">El sistema los rechazó. No se perdieron: siguen aquí. Corrige la causa y reintenta, o descártalos si ya no aplican.</p>${l.map((x,i)=>`<div class="card"><b>${esc(NOM_ACC[x.action]||x.action)}</b><br><small>${esc(new Date(x.payload.ts||x.en).toLocaleString())}</small><br><span style="color:#b00">${esc(x.err)}</span><br><button class="btn" data-act="qeRe" data-i="${i}">Reintentar</button> <button class="btn" data-act="qeDes" data-i="${i}">Descartar</button></div>`).join('')}`)},
@@ -1200,7 +1246,7 @@ async cambiarPin(){try{const r=await api('cambiarMiPin',{actual:val('n_a'),nuevo
 tab(d){irTab(d.t)},
 async cerrarAdmin(d){if(!confirm('¿Cerrar este turno ahora?'))return;try{await api('cerrarTurnoAdmin',{id:d.id});toast('Turno cerrado');irTab('tablero')}catch(e){toast(e.message,true)}},
 /* turnos */
-filtrarTurnos(){A.data.tf={desde:val('tf_d'),hasta:val('tf_h'),escoltaId:val('tf_e')};irTab('turnos')},
+filtrarTurnos(){A.data.tf={desde:val('tf_d'),hasta:val('tf_h'),escoltaId:val('tf_e'),tipo:val('tf_t')};irTab('turnos')},
 nuevoTurno(){formTurno({})},
 editarTurno(d){formTurno(A.data.turnos.find(t=>t.ID===d.id)||{})},
 async guardarTurno(){
@@ -3054,6 +3100,29 @@ function cabecera(){
 document.addEventListener('click',e=>{const b=e.target.closest('.btema');if(!b)return;const dia=raiz.getAttribute('data-tema')==='dia';tema(dia?'noche':'dia');SL('tema',dia?'noche':'dia');cabecera()});
 addEventListener('online',cabecera);addEventListener('offline',cabecera);
 setInterval(()=>{if(!document.hidden)hora()},1000);
+/* ===== Accesos de consulta: Luz (Coordinadora) y Luis Aranda (Gerencia). Los entrega el administrador con un código de un solo uso; cada uno crea su propia clave ===== */
+ACT.vistasCargar=async()=>{
+  const b=$('vistasBox');if(!b)return;
+  try{
+    const e=await api('estadoVistas');
+    b.innerHTML=`<h2>Accesos de consulta</h2><p class="mut" style="margin-top:0">Solo ven, no pueden cambiar nada. Tú entregas un código de activación (vale 72 horas y sirve una sola vez) y cada uno crea su propia clave; tú nunca la conoces. Si la olvidan, les generas otro código.</p>`+
+    ['L','G'].map(r=>{const x=e[r];return `<div class="item"><div class="row"><div class="grow"><b>${esc(x.nombre)}</b> · ${esc(x.titulo)}<br><span class="mut">${r==='L'?'Caravanas, turnos, programación, viáticos y recibos':'Todo: caravanas, plantilla fija, personal de apoyo, viáticos, caja, horas y resumen'}</span></div><span class="badge ${x.activado?'ok':'warn'}">${x.activado?'Activo':'Sin activar'}</span></div>
+    <div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="btn sm" data-act="vistaCodigo" data-r="${r}">${x.activado?'Código para nueva clave':'Generar código de activación'}</button>${x.activado?`<button class="btn bad sm" data-act="vistaRevocar" data-r="${r}">Quitar acceso</button>`:''}</div>${x.codigoVigente&&!x.activado?'<div class="mut" style="font-size:12px;margin-top:4px">Hay un código vigente sin usar.</div>':''}</div>`}).join('');
+  }catch(err){b.innerHTML='<h2>Accesos de consulta</h2><div class="banner bad">'+esc(err.message)+'</div>'}
+};
+ACT.vistaCodigo=async d=>{
+  try{
+    const r=await api('codigoVista',{rol:d.r}),link=location.origin+location.pathname;
+    const txt=`Hola ${r.nombre}, este es tu acceso de consulta al sistema de turnos REPCO (solo lectura).\n\n1) Abre: ${link}\n2) Toca la pestaña «${d.r==='L'?'Coordinadora':'Gerencia'}».\n3) Elige «Activar», escribe este código y crea tu propia clave (mínimo 8, con letras y números).\n\nCódigo: ${r.codigo}\nVence: ${r.vence}\n\nLa clave solo la conoces tú.`;
+    modal(`<h2 style="margin-top:0">Código para ${esc(r.nombre)}</h2><div class="banner ok" style="text-align:center;font-size:28px;letter-spacing:4px"><b>${esc(r.codigo)}</b></div><p class="mut">Vence el ${esc(r.vence)}. Se muestra solo ahora: cópialo o envíalo ya. Cuando la persona lo use y cree su clave, el código deja de servir.</p><div class="row"><button class="btn ok" data-act="copiar" data-v="${esc(txt)}">Copiar mensaje</button><a class="btn ok" target="_blank" rel="noopener" href="${esc(wa('',txt))}">WhatsApp</a></div><br><button class="btn ghost" style="width:100%" data-act="cerrarModal">Cerrar</button>`);
+    ACT.vistasCargar();
+  }catch(e){toast(e.message,true)}
+};
+ACT.vistaRevocar=async d=>{
+  if(!confirm('¿Quitar el acceso? Si la persona está dentro, se le cierra la sesión y para volver a entrar necesitará un código nuevo.'))return;
+  try{await api('revocarVista',{rol:d.r});toast('Acceso quitado');ACT.vistasCargar()}catch(e){toast(e.message,true)}
+};
+
 document.addEventListener('visibilitychange',()=>{if(document.hidden||!S.token)return;if(S.rol==='E')pulsoEsc();else if(S.rol==='A'||S.rol==='C')pulsoAdm()});
 /* módulos */
 const clave=c=>{const t=(c.querySelector(':scope>h2')||{}).textContent||'';const v=(document.querySelector('.tabs .on')||{}).textContent||(c.closest('#esc')?'esc':'');return 'plg:'+v+':'+t.replace(/[\d()]+/g,'').trim().slice(0,40)};
