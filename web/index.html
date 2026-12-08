@@ -296,7 +296,7 @@ let Q=jp(LS('rt_q'),[]);
 const saveQ=()=>LS('rt_q',JSON.stringify(Q));
 const saveS=()=>LS('rt_s',S.token?JSON.stringify({token:S.token,rol:S.rol,id:S.id,nombre:S.nombre,cfg:S.cfg,vista:S.vista}):null);
 let online=true;
-const APP_VERSION='2026.12.08-accesos1';
+const APP_VERSION='2026.12.08-accesos2';
 const DEV=(()=>{let d=LS('rt_dev');if(!d){d=Math.random().toString(36).slice(2,12)+Date.now().toString(36);LS('rt_dev',d)}return d})();
 let QE=jp(LS('rt_qe'),[]); /* registros que el servidor rechazó: NO se borran, quedan para revisar */
 const saveQE=()=>LS('rt_qe',JSON.stringify(QE));
@@ -309,6 +309,7 @@ const RC=new Map(),RCX=/^(pulso|miEstado|ping|saludSistema|estadoAdmin|libroEsta
 /* Acciones de LECTURA que puede pedir cada acceso de consulta (el servidor las vuelve a verificar: esta lista solo evita pedir lo que va a rechazar) */
 const VISTA_OK={L:'pulso,tablero,tableroLectura,listarCaravanas,listarTurnos,listarParadas,listarMovimientos,listarEscoltas,listarProgramacion,verRastro,listarComisiones,verComision,verFoto,exportarViaticos,cambiarClaveVista'.split(',')};
 VISTA_OK.G=VISTA_OK.L.concat('ejecutivo,resumenHoras,resumenPeso,reportePuntualidad,puntualidadEquipo,listarSolicitudes,listarDescanso,verFondo,verCaja,exportarCaja,fotoCaja,pendientesCaja,verCuadre,exportarCuadre,exportar,eventosGeo'.split(','));
+VISTA_OK.D=VISTA_OK.G.concat('listarDocumentos,verDocFoto,listarComparendos,listarComparendosPlacas,listarComparendosDet,listarAutorizaciones,verFirmaAutorizacion,libroEstado,verArchivo'.split(','));
 function api(action,payload,publico,ms){
   if(S.vista&&!publico&&!(VISTA_OK[S.vista]||[]).includes(action))return Promise.reject(Object.assign(new Error('Tu acceso es solo de consulta.'),{ro:true}));
   const lect=LECT.test(action);
@@ -529,11 +530,11 @@ async function vistaLogin(){
   pintaLogin();
   try{
     const [l,a]=await Promise.all([api('listaEscoltas',{},true),api('estadoAdmin',{},true)]);
-    LOGIN.lista=l.escoltas;LOGIN.adminCreado=a.adminCreado;LOGIN.vista={L:!!a.vistaL,G:!!a.vistaG};$('op').textContent=l.operacion||'';pintaLogin();
+    LOGIN.lista=l.escoltas;LOGIN.adminCreado=a.adminCreado;LOGIN.vista={L:!!a.vistaL,G:!!a.vistaG,D:!!a.vistaD};$('op').textContent=l.operacion||'';pintaLogin();
   }catch(e){const b=$('loginBox');if(b)b.innerHTML=`<div class="banner bad">${e.offline?'No hay conexión con el sistema. Revisa tu internet.':esc(e.message)}</div><button class="btn" data-act="reintentarLogin">Reintentar</button>`}
 }
 function pintaLogin(){
-  $('rolTabs').innerHTML=[['E','Escolta'],['R','Refuerzo'],['A','Administrador'],['C','Central'],['L','Coordinadora'],['G','Gerencia']].map(([k,n])=>`<button class="${LOGIN.rol===k?'on':''}" data-act="rolLogin" data-r="${k}">${n}</button>`).join('');
+  $('rolTabs').innerHTML=[['E','Escolta'],['R','Refuerzo'],['A','Administrador'],['C','Central'],['L','Coordinadora'],['G','Gerencia'],['D','Jefe de Operaciones']].map(([k,n])=>`<button class="${LOGIN.rol===k?'on':''}" data-act="rolLogin" data-r="${k}">${n}</button>`).join('');
   const b=$('loginBox');if(!LOGIN.lista&&LOGIN.rol!=='R'){b.innerHTML='<p class="mut">Cargando…</p>';return}
   if(LOGIN.rol==='R'){
     if(LOGIN.refModo==='reg')b.innerHTML=`<div class="banner ok">🛡️ <b>Refuerzo Prosegur</b><br>Regístrate una sola vez con tu nombre y cédula. Luego entras con cédula y PIN para iniciar y cerrar tu turno.</div>
@@ -555,9 +556,9 @@ function pintaLogin(){
    <p style="text-align:center;margin:12px 0 0"><button class="btn ghost sm" data-act="crearClaveVista">¿Olvidaste tu PIN? Recupéralo tú mismo</button></p>`;
   else if(LOGIN.rol==='A')b.innerHTML=`${LOGIN.adminCreado?'':'<div class="banner warn">Primera vez: la clave que escribas ahora será la clave de administrador (mínimo 6 caracteres).</div>'}
    <label>${LOGIN.adminCreado?'Clave de administrador':'Crea la clave de administrador'}</label><input id="lg_clave" type="password" autocomplete="current-password"><br><button class="btn big" data-act="entrarA">${LOGIN.adminCreado?'Entrar':'Crear y entrar'}</button>`;
-  else if(LOGIN.rol==='L'||LOGIN.rol==='G'){
-    const r=LOGIN.rol,nom=r==='L'?'Luz · Coordinadora':'Luis Aranda · Gerencia',act=!!(LOGIN.vista||{})[r],modo=LOGIN.vModo&&LOGIN.vModo[r]||(act?'ing':'act');
-    const que=r==='L'?'caravanas, viáticos y recibos que suben los escoltas':'toda la gestión: caravanas, plantilla fija, personal de apoyo, viáticos, caja y horas';
+  else if(LOGIN.rol==='L'||LOGIN.rol==='G'||LOGIN.rol==='D'){
+    const r=LOGIN.rol,nom=r==='L'?'Luz · Coordinadora':r==='D'?'Diego Yamid · Jefe de Operaciones':'Luis Aranda · Gerencia',act=!!(LOGIN.vista||{})[r],modo=LOGIN.vModo&&LOGIN.vModo[r]||(act?'ing':'act');
+    const que=r==='L'?'caravanas, viáticos y recibos que suben los escoltas':r==='D'?'absolutamente toda la operación, incluidos documentos y comparendos:':'toda la gestión: caravanas, plantilla fija, personal de apoyo, viáticos, caja y horas';
     if(modo==='act')b.innerHTML=`<div class="banner ok">👁 <b>${nom}</b><br>Acceso de <b>solo consulta</b> a ${que}.<br>Primera vez: escribe el código que te dio el administrador y crea <b>tu propia clave</b>; nadie más la conoce.</div>
      <label>Código de activación (8 números)</label><input id="lv_cod" inputmode="numeric" maxlength="9" autocomplete="one-time-code" placeholder="00000000">
      <label>Crea tu clave (mínimo 8, con letras y números)</label><input id="lv_c1" type="password" autocomplete="new-password">
@@ -575,7 +576,7 @@ async function entrar(action,payload){
   try{
     const d=await api(action,payload,true);
     S.token=d.token;S.rol=d.rol;S.id=d.id||d.rol;S.nombre=d.nombre;S.cfg=d.config||{};S.vista='';
-    if(d.rol==='L'||d.rol==='G'){S.vista=d.rol;S.rol='A'}  /* acceso de consulta: se dibuja como administrador, pero el servidor solo le deja leer */
+    if(d.rol==='L'||d.rol==='G'||d.rol==='D'){S.vista=d.rol;S.rol='A'}  /* acceso de consulta: se dibuja como administrador, pero el servidor solo le deja leer */
     saveS();arrancar();
   }catch(e){toast(e.message,true)}
 }
@@ -678,7 +679,7 @@ const TABS_A=[['Resumen',[['ejecutivo','Ejecutivo','📊'],['tablero','Tablero',
 const TABS_C=[['Menú',[['ejecutivo','Ejecutivo','📊'],['tablero','Tablero','🧭'],['peso','Peso movido','⚖️'],['prog','Programación','📅'],['solic','Solicitar personal','📨'],['docs','Documentos','📄']]]];
 function vistaAdmin(){
   A.tab='tablero';
-  $('root').innerHTML=`<header><h1>${S.vista==='L'?'Luz · Coordinadora':S.vista==='G'?'Luis Aranda · Gerencia':S.rol==='A'?'Administrador':'Central'}<small>${esc(S.cfg.operacion||'')}${S.vista?' · solo consulta':''}</small></h1>${S.vista?'<button data-act="vClave">🔑 Mi clave</button>':''}<button data-act="salir">Salir</button></header><main><div id="estado"></div><div class="tabs" id="tabs"></div><div id="vista"></div></main>`;
+  $('root').innerHTML=`<header><h1>${S.vista==='L'?'Luz · Coordinadora':S.vista==='G'?'Luis Aranda · Gerencia':S.vista==='D'?'Diego Yamid · Jefe de Operaciones':S.rol==='A'?'Administrador':'Central'}<small>${esc(S.cfg.operacion||'')}${S.vista?' · solo consulta':''}</small></h1>${S.vista?'<button data-act="vClave">🔑 Mi clave</button>':''}<button data-act="salir">Salir</button></header><main><div id="estado"></div><div class="tabs" id="tabs"></div><div id="vista"></div></main>`;
   ocultaEscritura();pintaTabs();irTab(A.tab);
   clearInterval(T.pulso);pulsoVisto=null;T.pulso=setInterval(pulsoAdm,60000);pulsoAdm();
   clearInterval(T.gps);T.gps=setInterval(()=>{const ab=(A.data.tab||{}).abiertos||[];if(A.tab==='tablero'&&!$('modal')&&S.token&&ab.some(x=>x.Tipo==='CARAVANA'))VISTAS.tablero().catch(()=>{})},180000);
@@ -687,8 +688,9 @@ function vistaAdmin(){
 /* Accesos de consulta. Luz (Coordinadora): caravanas, viáticos y recibos. Luis Aranda (Gerencia): todo lo de gestión, sin ajustes ni datos personales (documentos, comparendos). */
 const TABS_L=[['Caravanas y viáticos',[['tablero','Tablero','🧭'],['turnos','Turnos','🕒'],['prog','Programación','📅'],['viaticos','Viáticos y recibos','🧾']]]];
 const TABS_G=[['Resumen',[['ejecutivo','Ejecutivo','📊'],['tablero','Tablero','🧭']]],['Operación',[['turnos','Turnos','🕒'],['prog','Programación','📅'],['solic','Solicitudes','📨'],['peso','Peso movido','⚖️']]],['Personal',[['escoltas','Escoltas','👥'],['horas','Horas','⏱️'],['punt','Puntualidad','✅']]],['Dinero',[['viaticos','Viáticos','🧾'],['caja','Caja','💵'],['cuadre','Cuadre','🧮']]]];
+const TABS_D=TABS_G.map(g=>g[0]==='Personal'?['Personal',g[1].concat([['docs','Documentos','📄'],['comparendos','Comparendos','🚦']])]:g);  /* Jefe de Operaciones: todo lo de Gerencia + documentos y comparendos */
 /* En los accesos de consulta se esconden los botones que cambian algo (el servidor igual los rechaza): los que llaman a una acción de escritura y los que abren formularios para crear o editar */
-const RO_ABRE=/^(borrar|nuevo|nueva|edit|guardar|add|reset|resp|liberar|libro|clave|pedirClave|cargar|cerrarAdmin|cvAsignar|dc(Programar|Preguntar)|imp[A-Z]|archGo|rpPon|pgAplicar|permisoNotif|ntfyOk|vNueva|vCfg|vAd(Nuevo|Reabrir|Cerrar|Ok)|vAnular|vCerrar|vDecidir|vEditar|vFisicos|vLimpios|vReabrir|vRepuesto|vPick|vEnviar|cj(Acuse|Anular|Arqueo|Comp|Guardar|Nuevo)|cd(Ajuste|Anular|Apertura|Cerrar|Lote|Ligar|Nueva|Quitar|Guardar))/;
+const RO_ABRE=/^(borrar|nuevo|nueva|edit|guardar|add|reset|resp|liberar|libro|clave|pedirClave|cargar|cerrarAdmin|cvAsignar|dc(Programar|Preguntar)|imp[A-Z]|archGo|rpPon|pgAplicar|permisoNotif|ntfyOk|vNueva|vCfg|vAd(Nuevo|Reabrir|Cerrar|Ok)|vAnular|vCerrar|vDecidir|vEditar|vFisicos|vLimpios|vReabrir|vRepuesto|vPick|vEnviar|cj(Acuse|Anular|Arqueo|Comp|Guardar|Nuevo)|cd(Ajuste|Anular|Apertura|Cerrar|Lote|Ligar|Nueva|Quitar|Guardar|Form|FormAdm|Ase|Resp|Plant)|docs(AdmAbrir|NoAplica|Pick|Correo|Fecha|Guardar)|cmp(Manual|VManual|Consultar|VConsultar))/;
 function ocultaEscritura(){
   let st=$('roCss');
   if(!S.vista){if(st)st.textContent='';return}
@@ -701,7 +703,7 @@ function ocultaEscritura(){
   if(!st){st=document.createElement('style');st.id='roCss';document.head.appendChild(st)}
   st.textContent=sel.length?sel.join(',')+'{display:none!important}':'';
 }
-function pintaTabs(){const l=S.vista==='L'?TABS_L:S.vista==='G'?TABS_G:S.rol==='A'?TABS_A:TABS_C,el=$('tabs');el.classList.add('nav');el.innerHTML=l.map(([g,it])=>`<div class="tg${it.some(x=>x[0]===A.tab)?' cur':''}">${l.length>1?`<span class="tgl">${g}</span>`:''}<div class="tgb">${it.map(([k,n,ic])=>`<button class="${A.tab===k?'on':''}" data-act="tab" data-t="${k}"><span class="ic">${ic}</span>${n}</button>`).join('')}</div></div>`).join('')}
+function pintaTabs(){const l=S.vista==='L'?TABS_L:S.vista==='G'?TABS_G:S.vista==='D'?TABS_D:S.rol==='A'?TABS_A:TABS_C,el=$('tabs');el.classList.add('nav');el.innerHTML=l.map(([g,it])=>`<div class="tg${it.some(x=>x[0]===A.tab)?' cur':''}">${l.length>1?`<span class="tgl">${g}</span>`:''}<div class="tgb">${it.map(([k,n,ic])=>`<button class="${A.tab===k?'on':''}" data-act="tab" data-t="${k}"><span class="ic">${ic}</span>${n}</button>`).join('')}</div></div>`).join('')}
 const VC={};  /* última pantalla pintada de cada pestaña (solo en memoria, de esta sesión) */
 function irTab(t){
   const ant=A.tab;if(ant&&ant!==t&&$('vista')&&$('vista').dataset.tab===ant&&!/Cargando…/.test($('vista').innerHTML))VC[ant]={h:$('vista').innerHTML,t:Date.now()};
@@ -3106,14 +3108,14 @@ ACT.vistasCargar=async()=>{
   try{
     const e=await api('estadoVistas');
     b.innerHTML=`<h2>Accesos de consulta</h2><p class="mut" style="margin-top:0">Solo ven, no pueden cambiar nada. Tú entregas un código de activación (vale 72 horas y sirve una sola vez) y cada uno crea su propia clave; tú nunca la conoces. Si la olvidan, les generas otro código.</p>`+
-    ['L','G'].map(r=>{const x=e[r];return `<div class="item"><div class="row"><div class="grow"><b>${esc(x.nombre)}</b> · ${esc(x.titulo)}<br><span class="mut">${r==='L'?'Caravanas, turnos, programación, viáticos y recibos':'Todo: caravanas, plantilla fija, personal de apoyo, viáticos, caja, horas y resumen'}</span></div><span class="badge ${x.activado?'ok':'warn'}">${x.activado?'Activo':'Sin activar'}</span></div>
+    ['L','G','D'].map(r=>{const x=e[r];return `<div class="item"><div class="row"><div class="grow"><b>${esc(x.nombre)}</b> · ${esc(x.titulo)}<br><span class="mut">${r==='L'?'Caravanas, turnos, programación, viáticos y recibos':r==='D'?'Absolutamente todo, incluidos documentos y comparendos (menos ajustes y claves)':'Todo: caravanas, plantilla fija, personal de apoyo, viáticos, caja, horas y resumen'}</span></div><span class="badge ${x.activado?'ok':'warn'}">${x.activado?'Activo':'Sin activar'}</span></div>
     <div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="btn sm" data-act="vistaCodigo" data-r="${r}">${x.activado?'Código para nueva clave':'Generar código de activación'}</button>${x.activado?`<button class="btn bad sm" data-act="vistaRevocar" data-r="${r}">Quitar acceso</button>`:''}</div>${x.codigoVigente&&!x.activado?'<div class="mut" style="font-size:12px;margin-top:4px">Hay un código vigente sin usar.</div>':''}</div>`}).join('');
   }catch(err){b.innerHTML='<h2>Accesos de consulta</h2><div class="banner bad">'+esc(err.message)+'</div>'}
 };
 ACT.vistaCodigo=async d=>{
   try{
     const r=await api('codigoVista',{rol:d.r}),link=location.origin+location.pathname;
-    const txt=`Hola ${r.nombre}, este es tu acceso de consulta al sistema de turnos REPCO (solo lectura).\n\n1) Abre: ${link}\n2) Toca la pestaña «${d.r==='L'?'Coordinadora':'Gerencia'}».\n3) Elige «Activar», escribe este código y crea tu propia clave (mínimo 8, con letras y números).\n\nCódigo: ${r.codigo}\nVence: ${r.vence}\n\nLa clave solo la conoces tú.`;
+    const txt=`Hola ${r.nombre}, este es tu acceso de consulta al sistema de turnos REPCO (solo lectura).\n\n1) Abre: ${link}\n2) Toca la pestaña «${d.r==='L'?'Coordinadora':d.r==='D'?'Jefe de Operaciones':'Gerencia'}».\n3) Elige «Activar», escribe este código y crea tu propia clave (mínimo 8, con letras y números).\n\nCódigo: ${r.codigo}\nVence: ${r.vence}\n\nLa clave solo la conoces tú.`;
     modal(`<h2 style="margin-top:0">Código para ${esc(r.nombre)}</h2><div class="banner ok" style="text-align:center;font-size:28px;letter-spacing:4px"><b>${esc(r.codigo)}</b></div><p class="mut">Vence el ${esc(r.vence)}. Se muestra solo ahora: cópialo o envíalo ya. Cuando la persona lo use y cree su clave, el código deja de servir.</p><div class="row"><button class="btn ok" data-act="copiar" data-v="${esc(txt)}">Copiar mensaje</button><a class="btn ok" target="_blank" rel="noopener" href="${esc(wa('',txt))}">WhatsApp</a></div><br><button class="btn ghost" style="width:100%" data-act="cerrarModal">Cerrar</button>`);
     ACT.vistasCargar();
   }catch(e){toast(e.message,true)}

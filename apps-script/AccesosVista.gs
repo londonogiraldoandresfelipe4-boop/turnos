@@ -6,7 +6,7 @@
  * propia clave. No pueden escribir nada: despachar_ solo deja pasar las acciones de lectura de VISTA_LECT.
  * Propiedades del script: VISTA_L_SALT / VISTA_L_HASH / VISTA_L_COD (y lo mismo con G).
  */
-var VISTA_INFO = { L: { corto: 'Luz', titulo: 'Coordinadora' }, G: { corto: 'Luis Aranda', titulo: 'Gerencia' } };
+var VISTA_INFO = { L: { corto: 'Luz', titulo: 'Coordinadora' }, G: { corto: 'Luis Aranda', titulo: 'Gerencia' }, D: { corto: 'Diego Yamid', titulo: 'Jefe de Operaciones' } };
 var VISTA_VIAT = { listarComisiones: 1, verComision: 1, verFoto: 1, exportarViaticos: 1 };   // para L actúan como administrador (solo leer)
 var VISTA_LECT = (function () {
   function m(l) { var o = {}; l.forEach(function (x) { o[x] = 1; }); return o; }
@@ -19,6 +19,8 @@ var VISTA_LECT = (function () {
   };
 })();
 
+// D (Jefe de Operaciones): todo lo de Gerencia y además documentos y comparendos; sigue sin escribir y sin ver ajustes ni claves
+VISTA_LECT.D = (function () { var o = {}; for (var k in VISTA_LECT.G) o[k] = 1; ['listarDocumentos', 'verDocFoto', 'listarComparendos', 'listarComparendosPlacas', 'listarComparendosDet', 'listarAutorizaciones', 'verFirmaAutorizacion', 'libroEstado', 'verArchivo'].forEach(function (x) { o[x] = 1; }); return o; })();
 function vistaRol_(p) { var r = String(p.rol || '').toUpperCase(); return VISTA_INFO[r] ? r : ''; }
 function vistaClaveError_(c) {
   c = String(c || '');
@@ -71,7 +73,7 @@ function vistaCodigo_(s, p) {
 }
 function vistaEstados_() {
   var pr = props_(), o = {};
-  ['L', 'G'].forEach(function (r) {
+  ['L', 'G', 'D'].forEach(function (r) {
     var c = String(pr.getProperty('VISTA_' + r + '_COD') || '').split('|');
     o[r] = { nombre: VISTA_INFO[r].corto, titulo: VISTA_INFO[r].titulo, activado: !!pr.getProperty('VISTA_' + r + '_HASH'), codigoVigente: c.length === 3 && Number(c[2]) > Date.now() };
   });
