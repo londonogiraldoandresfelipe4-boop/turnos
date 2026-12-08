@@ -897,6 +897,7 @@ async prog(){
   ${dcCard}
   <div class="card" id="cvCard"><h2 style="margin-top:0">🚚 Caravana · ¿quién puede ir?</h2><p class="mut" style="margin-top:0">REPCO la pide, tú le das los nombres. Elige la salida y la app te dice quién está disponible de verdad: sin pasar el tope de horas, con su descanso, sin dejar el TAT sin cubrir, rotando la carga.</p>
   <div class="grid3"><div><label>Salida</label><input type="date" id="cv_f" value="${A.data.cvf||addD(hoyL(),1)}"></div><div><label>Hora</label><input type="time" id="cv_h" value="07:00"></div><div><label>Destino</label><input id="cv_d" placeholder="MANIZALES"></div></div>
+  <div style="margin-top:8px"><label>N° de caravana *</label><input id="cv_num" inputmode="numeric" maxlength="4" placeholder="Ej: 67"></div>
   <div class="grid3" style="margin-top:8px"><div><label>Escoltas</label><input type="number" id="cv_n" value="3" min="1" max="8"></div><div><label>Días de caravana</label><input type="number" id="cv_dd" value="3" min="1" max="7"></div><div style="display:flex;align-items:flex-end"><button class="btn" data-act="cvBuscar" style="width:100%">Buscar tripulación</button></div></div>
   <div id="cvMapa" style="margin-top:10px"></div><div id="cvRes"></div></div>
   <div class="card" id="pgRap"><h2 style="margin-top:0">⚡ Programación rápida</h2><p class="mut" style="margin-top:0">Marca a los escoltas, escribe la hora y el punto <b>una sola vez</b> y toca «Aplicar». Lo último que usaste queda guardado y sale como botón.</p>
@@ -904,9 +905,10 @@ async prog(){
   <div class="row" style="margin:10px 0"><button class="btn ghost sm" data-act="pgTodos">☑ Marcar todos</button><button class="btn ghost sm" data-act="pgNinguno">☐ Ninguno</button><span class="mut" id="pgCont" style="align-self:center"></span></div>
   <div class="grid2"><div><label>Hora</label><input type="time" id="pg_h" value="${esc((RP.get().horas||[])[0]||'07:30')}">${chipsHora('pg_h')}</div><div><label>Punto / ruta</label><input id="pg_p" value="" placeholder="Ej: SAN DIEGO" autocapitalize="characters">${chipsPunto('pg_p')}</div></div>
   <div class="grid2" style="margin-top:8px"><div><label>Tipo de turno</label><select id="pg_t"><option value="">(no cambiar)</option>${Object.entries(TIPOS).map(([k,n])=>`<option value="${k}">${n}</option>`).join('')}</select></div><div><label>Placa (opcional)</label><input id="pg_l" placeholder="ABC123" autocapitalize="characters"></div></div>
+  <div style="margin-top:8px"><label>N° de caravana (obligatorio si el tipo es Caravana)</label><input id="pg_n" inputmode="numeric" maxlength="4" placeholder="Ej: 67"></div>
   <div class="row" style="margin-top:10px"><button class="btn" data-act="pgAplicar">Aplicar a los marcados</button></div></div>
   <div class="card"><h2>Escoltas del día</h2><div class="scroll"><table id="progTabla"><tr><th>✓</th><th>Escolta</th><th>Hora</th><th>Punto / ruta</th><th>Placa</th><th>Tipo de turno</th><th>Estado</th></tr>
-  ${(()=>{const CV=pr.caravana||{};const fila=(e,x)=>`<tr class="${CV[e.ID]?'enop':''}" data-esc="${esc(e.ID)}" data-pid="${esc(x.ID||'')}"><td><input type="checkbox" class="pk" ${x.ID?'checked':''} style="width:22px;height:22px"></td><td style="min-width:120px">${esc(nombreCorto(e.Nombre))}${CV[e.ID]?'<br>'+opxB(CV[e.ID])+(CV[e.ID].lugar?'<br><span class="mut" style="font-size:12px">'+esc(CV[e.ID].lugar)+'</span>':''):''}</td><td><input type="time" class="ph" value="${esc(x.Hora||'07:30')}" style="min-width:100px"></td><td><input class="pp" value="${esc(x.Punto||'')}" style="min-width:140px"></td><td><input class="pl" value="${esc(x.Placa||'')}" style="min-width:90px"></td><td><select class="pc">${Object.entries(TIPOS).map(([k,n])=>`<option value="${k}" ${(x.Tipo||'TAT')===k?'selected':''}>${n}</option>`).join('')}</select></td><td>${x.ID?(x.Estado==='CONFIRMADA'?'<span class="badge ok">confirmó</span>':'<span class="badge warn">pendiente</span>'):''}</td></tr>`;
+  ${(()=>{const CV=pr.caravana||{};const fila=(e,x)=>`<tr class="${CV[e.ID]?'enop':''}" data-esc="${esc(e.ID)}" data-pid="${esc(x.ID||'')}" data-car="${esc(carNum(x))}"><td><input type="checkbox" class="pk" ${x.ID?'checked':''} style="width:22px;height:22px"></td><td style="min-width:120px">${esc(nombreCorto(e.Nombre))}${CV[e.ID]?'<br>'+opxB(CV[e.ID])+(CV[e.ID].lugar?'<br><span class="mut" style="font-size:12px">'+esc(CV[e.ID].lugar)+'</span>':''):''}</td><td><input type="time" class="ph" value="${esc(x.Hora||'07:30')}" style="min-width:100px"></td><td><input class="pp" value="${esc(x.Punto||'')}" style="min-width:140px"></td><td><input class="pl" value="${esc(x.Placa||'')}" style="min-width:90px"></td><td><select class="pc">${Object.entries(TIPOS).map(([k,n])=>`<option value="${k}" ${(x.Tipo||'TAT')===k?'selected':''}>${n}</option>`).join('')}</select></td><td>${x.ID?(x.Estado==='CONFIRMADA'?'<span class="badge ok">confirmó</span>':'<span class="badge warn">pendiente</span>'):''}</td></tr>`;
     const cab=t=>`<tr><td colspan="7" style="background:var(--bg);font-weight:700;padding:8px 6px">${t}</td></tr>`;
     const cabT=(k,n)=>`<tr><td colspan="7" style="padding:0">${gh(k,n)}</td></tr>`;
     const prog=act.map(e=>[e,pr.programacion.find(p=>p.EscoltaID===e.ID)]);let o='';
@@ -1242,13 +1244,14 @@ cvCopiarDisp(){
 async cvAsignar(){
   const r=A.data.cv,ids=[...A.data.cvSel],cs=ids.map(id=>r.candidatos.find(c=>c.id===id));
   if(!cs.length)return toast('Marca al menos un escolta',true);
+  if(!val('cv_num').replace(/\D/g,''))return toast('Escribe el N° de caravana',true);
   const no=cs.filter(c=>c.estado==='NO');
   if(no.length&&!confirm('⚠ NO cumplen las reglas: '+no.map(c=>nombreCorto(c.nombre)).join(', ')+'.\n¿Asignar de todas formas?'))return;
   const rep=cs.filter(c=>c.estado==='REEMPLAZO');
   if(rep.length&&!confirm('Tienen TAT esos días: '+rep.map(c=>nombreCorto(c.nombre)).join(', ')+'.\nLa caravana reemplaza su TAT y tendrás que cubrirlo. ¿Continuar?'))return;
   if(cs.length!==r.n&&!confirm('Marcaste '+cs.length+' y la caravana pide '+r.n+'. ¿Continuar?'))return;
   try{
-    await api('guardarProgramacion',{fecha:r.salida,lineas:cs.map(c=>({ID:c.progId||'',EscoltaID:c.id,Hora:val('cv_h')||'07:00',Punto:r.destino||'CARAVANA',Placa:'',Tipo:'CARAVANA',Nota:'Caravana de '+r.dias+' día(s) hasta '+r.fin}))});
+    await api('guardarProgramacion',{fecha:r.salida,lineas:cs.map(c=>({ID:c.progId||'',EscoltaID:c.id,Hora:val('cv_h')||'07:00',Punto:r.destino||'CARAVANA',Placa:'',Tipo:'CARAVANA',Caravana:val('cv_num').replace(/\D/g,''),Nota:'Caravana de '+r.dias+' día(s) hasta '+r.fin}))});
     toast('Caravana programada: los escoltas recibieron el aviso');A.data.pf=r.salida;A.data.cv=null;irTab('prog');
   }catch(e){toast(e.message,true)}
 },
@@ -1312,10 +1315,11 @@ puntImprimir(){
 },
 /* programación */
 chg_pf(){A.data.pf=val('pf');irTab('prog')},
-lineasProg(){return [...document.querySelectorAll('#progTabla tr[data-esc]')].filter(r=>r.querySelector('.pk').checked).map(r=>({ID:r.dataset.pid,EscoltaID:r.dataset.esc,Hora:r.querySelector('.ph').value,Punto:r.querySelector('.pp').value,Placa:r.querySelector('.pl').value,Tipo:tipoPorPunto(r.querySelector('.pp').value,r.querySelector('.pc').value)}))},
+lineasProg(){return [...document.querySelectorAll('#progTabla tr[data-esc]')].filter(r=>r.querySelector('.pk').checked).map(r=>({ID:r.dataset.pid,EscoltaID:r.dataset.esc,Hora:r.querySelector('.ph').value,Punto:r.querySelector('.pp').value,Placa:r.querySelector('.pl').value,Tipo:tipoPorPunto(r.querySelector('.pp').value,r.querySelector('.pc').value),Caravana:r.querySelector('.pc').value==='CARAVANA'?(r.dataset.car||''):''}))},
 async guardarProg(){
   const f=val('pf'),ls=ACT.lineasProg();
   if(ls.some(l=>!l.Punto.trim()))return toast('Escribe el punto/ruta de cada escolta marcado',true);
+  if(ls.some(l=>l.Tipo==='CARAVANA'&&!l.ID&&!l.Caravana))return toast('Escribe el N° de caravana de las líneas tipo Caravana',true);
   const cv=(A.data.caravanaProg||{}),conf=ls.filter(l=>cv[l.EscoltaID]&&l.Tipo!=='CARAVANA');
   if(conf.length&&!confirm('⚡ Operación adicional: '+conf.map(l=>nombreCorto(((A.data.escoltas||[]).find(x=>x.ID===l.EscoltaID)||{}).Nombre||'')).join(', ')+' está(n) en CARAVANA y lo(s) programas en otro tipo de turno. ¿Continuar?'))return;
   try{
@@ -1412,9 +1416,10 @@ pgTodos(){document.querySelectorAll('#progTabla .pk').forEach(x=>{if(!x.closest(
 pgNinguno(){document.querySelectorAll('#progTabla .pk').forEach(x=>x.checked=false);ACT.pgContar()},
 pgContar(){const n=document.querySelectorAll('#progTabla .pk:checked').length,c=$('pgCont');if(c)c.textContent=n+' marcado(s)'},
 pgAplicar(){
-  const h=val('pg_h'),p=val('pg_p'),t=val('pg_t'),pl=val('pg_l'),rs=[...document.querySelectorAll('#progTabla tr[data-esc]')].filter(r=>r.querySelector('.pk').checked);
+  const h=val('pg_h'),p=val('pg_p'),t=val('pg_t'),pl=val('pg_l'),nc=val('pg_n').replace(/\D/g,''),rs=[...document.querySelectorAll('#progTabla tr[data-esc]')].filter(r=>r.querySelector('.pk').checked);
   if(!rs.length)return toast('Marca primero a los escoltas (o toca «Marcar todos»)',true);
-  rs.forEach(r=>{if(h)r.querySelector('.ph').value=h;if(p)r.querySelector('.pp').value=p;if(t)r.querySelector('.pc').value=t;if(pl)r.querySelector('.pl').value=pl;r.querySelector('.pc').value=tipoPorPunto(r.querySelector('.pp').value,r.querySelector('.pc').value)});
+  rs.forEach(r=>{if(h)r.querySelector('.ph').value=h;if(p)r.querySelector('.pp').value=p;if(t)r.querySelector('.pc').value=t;if(pl)r.querySelector('.pl').value=pl;r.querySelector('.pc').value=tipoPorPunto(r.querySelector('.pp').value,r.querySelector('.pc').value);if(nc)r.dataset.car=nc});
+  if(t==='CARAVANA'&&!nc&&rs.some(r=>!r.dataset.car))return toast('Escribe el N° de caravana',true);
   toast(`Aplicado a ${rs.length} escolta(s). Revisa y toca «Guardar programación».`)
 },
 pgCombo(d){const [h,p,t,pl]=String(d.v).split('|');const set=(i,v)=>{const e=$(i);if(e)e.value=v||''};set('pg_h',h);set('pg_p',p);set('pg_t',t);set('pg_l',pl);ACT.pgAplicar()},
