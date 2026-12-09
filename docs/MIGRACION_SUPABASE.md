@@ -12,3 +12,16 @@ Etapas, cada una reversible:
 
 Antes de la etapa 2: sacar el Código.gs del editor al repositorio (clasp) y cambiar el hash del PIN.
 No hacer en semana de cierre/prefactura ni con caravanas en ruta.
+
+## Etapa 1 · verificación (8/12/2026, 21:20)
+Solo lectura; no se cambió la app, el servidor ni la base.
+
+- Tablas e índices (fecha, escoltaid, turnoid) ya creados en las 12 tablas del espejo.
+- Programación del 9/12: 18 de 18 filas iguales (id, escolta, hora, tipo, estado).
+- Turnos del 3/11 al 8/12: mismos conteos día por día. 5 abiertos, sin id repetidos.
+- El espejo conserva el histórico que la hoja ya archivó (542 turnos frente a 419 en la hoja):
+  las lecturas desde Supabase deben filtrar por fecha como lo hace la hoja.
+- No están en el espejo: viáticos, caja, documentos, comparendos y autorizaciones (no se necesitan en la etapa 2).
+- Tiempos de referencia hoy: pulso 3,4 s · resumen de horas 3,2 s · tablero 10,5 s · lista de escoltas 8 a 11,5 s.
+
+Pendiente antes de la etapa 2: copia del código del servidor fuera del editor (no en este repositorio, que es público).
