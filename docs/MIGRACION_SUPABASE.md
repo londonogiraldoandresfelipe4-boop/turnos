@@ -30,3 +30,16 @@ Hecho el 8/12 a las 21:20:
 - Copia del código del servidor en Drive: proyecto «RESPALDO turnos 08-12-2026 (no usar)», sin implementaciones.
 
 Siguiente (etapa 2): después del 11/12, sin caravanas en ruta.
+
+
+## Etapa 2 · construida sin conectar (8/12/2026, 21:45)
+La app en uso, su servidor y el espejo no cambiaron.
+
+- Consultas de resumen de horas y tablero: verificadas contra la app.
+- Consulta de la pantalla del escolta (turno, semana, programación, historial): probada con un escolta.
+  Faltan: caravanas, ruta, avisos, ajustes de la pantalla, cambios y compensatorios.
+- Función de solo lectura con control de acceso por sesión y por rol. Sin sesiones registradas no entrega datos.
+  Prueba de extremo a extremo del tablero: 0,6 a 0,8 s (en la app, 7 a 10 s). La sesión de prueba se borró.
+
+Para conectar (sábado 12, sin caravanas en ruta): que el servidor registre las sesiones, que la web consulte
+la función con respaldo a la hoja, y empezar solo por la pantalla de administrador.
