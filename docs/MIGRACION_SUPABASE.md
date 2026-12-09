@@ -24,4 +24,9 @@ Solo lectura; no se cambió la app, el servidor ni la base.
 - No están en el espejo: viáticos, caja, documentos, comparendos y autorizaciones (no se necesitan en la etapa 2).
 - Tiempos de referencia hoy: pulso 3,4 s · resumen de horas 3,2 s · tablero 10,5 s · lista de escoltas 8 a 11,5 s.
 
-Pendiente antes de la etapa 2: copia del código del servidor fuera del editor (no en este repositorio, que es público).
+Hecho el 8/12 a las 21:20:
+- Servidor en versión 91 (lecturas repetidas una sola vez por petición). Una medición después: lista de escoltas 5,2 s · tablero 7,9 s
+  (los tiempos de Apps Script varían bastante entre llamadas).
+- Copia del código del servidor en Drive: proyecto «RESPALDO turnos 08-12-2026 (no usar)», sin implementaciones.
+
+Siguiente (etapa 2): después del 11/12, sin caravanas en ruta.
