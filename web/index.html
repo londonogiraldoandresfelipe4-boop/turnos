@@ -301,7 +301,7 @@ let Q=jp(LS('rt_q'),[]);
 const saveQ=()=>LS('rt_q',JSON.stringify(Q));
 const saveS=()=>{SB_OFF=0;return LS('rt_s',S.token?JSON.stringify({token:S.token,rol:S.rol,id:S.id,nombre:S.nombre,cfg:S.cfg,vista:S.vista}):null)};
 let online=true;
-const APP_VERSION='2026.12.13-prog3';
+const APP_VERSION='2026.12.13-prog3-sbOff';
 const DEV=(()=>{let d=LS('rt_dev');if(!d){d=Math.random().toString(36).slice(2,12)+Date.now().toString(36);LS('rt_dev',d)}return d})();
 let QE=jp(LS('rt_qe'),[]); /* registros que el servidor rechazó: NO se borran, quedan para revisar */
 const saveQE=()=>LS('rt_qe',JSON.stringify(QE));
@@ -316,7 +316,7 @@ const VISTA_OK={L:'pulso,tablero,tableroLectura,listarCaravanas,listarTurnos,lis
 VISTA_OK.G=VISTA_OK.L.concat('ejecutivo,resumenHoras,resumenPeso,reportePuntualidad,puntualidadEquipo,listarSolicitudes,listarDescanso,verFondo,verCaja,exportarCaja,fotoCaja,pendientesCaja,verCuadre,exportarCuadre,exportar,eventosGeo'.split(','));
 VISTA_OK.D=VISTA_OK.G.concat('listarDocumentos,verDocFoto,listarComparendos,listarComparendosPlacas,listarComparendosDet,listarAutorizaciones,verFirmaAutorizacion,libroEstado,verArchivo'.split(','));
 /* Lecturas desde Supabase (etapa 3). Solo el tablero del administrador; todo lo demás sigue en la hoja. Interruptor: LS('rt_nosb','1') lo apaga en ese equipo. */
-const LECTURA_SB='https://rlyehokmetshurddykvf.supabase.co/functions/v1/lectura';
+const LECTURA_SB=''; /* APAGADO 13/12 11:35: el tablero de Supabase no trae todos los campos de la pantalla. Antes: 'https://rlyehokmetshurddykvf.supabase.co/functions/v1/lectura' */
 async function lecturaSB(accion){
   const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),8000);
   try{
