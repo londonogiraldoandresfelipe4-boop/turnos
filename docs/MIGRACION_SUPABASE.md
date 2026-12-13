@@ -53,3 +53,13 @@ la función con respaldo a la hoja, y empezar solo por la pantalla de administra
 - Servidor: `apps-script/SupabaseSesion.gs` (pegar en el editor + una línea en el inicio de sesión). Mientras no se pegue,
   Supabase no tiene sesiones y la app sigue leyendo de la hoja: no cambia nada para nadie.
 - Pendiente: escrituras dobles (etapa 3 del plan original), `miEstado` completo, y que la hoja pase a alimentarse desde Supabase.
+
+## Etapa 4 · viáticos, caja y documentos copiados a Supabase (13/12/2026, 11:06)
+Solo COPIA: la hoja sigue siendo la fuente. Las fotos siguen en Drive (Supabase guarda solo su id). No se copian PinHash, Salt ni AutorizacionDatos (firmas).
+- Tablas nuevas: adelantos, comisiones, recibos, caja, partidas, documentos, contactos, comparendos, comparendosplacas (RLS activo, sin políticas: solo la función `espejo` con llave de servicio).
+- Función `espejo` v3 acepta esas tablas. Apps Script v93: `EP_CLAVES` ampliado; funciones `copiarViaticosASupabase()` y `verificarViaticosLibro()`.
+- Verificación libro vs Supabase (filas y sumas), idénticas:
+  Adelantos 1 · $2.000.000 | Comisiones 31 · anticipo $30.450.000, devuelto $1.036.688, reembolsado $0 |
+  Recibos 382 · valor $21.202.012, aprobado $19.513.312 | Caja 39 · $34.681.588 | Partidas 39 · $36.097.864 |
+  Documentos 88 | Contactos 17 | Comparendos 23 · $1.680.000 | ComparendosPlacas 16 · $6.880.411.
+- Cada noche (3 a. m.) `espejoNocturno` repite la copia completa y cada hora `espejoSiSucio` corrige fallos.
