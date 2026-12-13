@@ -301,7 +301,7 @@ let Q=jp(LS('rt_q'),[]);
 const saveQ=()=>LS('rt_q',JSON.stringify(Q));
 const saveS=()=>{SB_OFF=0;return LS('rt_s',S.token?JSON.stringify({token:S.token,rol:S.rol,id:S.id,nombre:S.nombre,cfg:S.cfg,vista:S.vista}):null)};
 let online=true;
-const APP_VERSION='2026.12.13-supabase3b';
+const APP_VERSION='2026.12.13-prog3';
 const DEV=(()=>{let d=LS('rt_dev');if(!d){d=Math.random().toString(36).slice(2,12)+Date.now().toString(36);LS('rt_dev',d)}return d})();
 let QE=jp(LS('rt_qe'),[]); /* registros que el servidor rechazó: NO se borran, quedan para revisar */
 const saveQE=()=>LS('rt_qe',JSON.stringify(QE));
@@ -953,7 +953,7 @@ async prog(){
   A.data.escoltas=es.escoltas;
   const hayFijo=es.escoltas.some(e=>'Fijo' in e);  // si el script aún no está actualizado, no se filtra
   const act=es.escoltas.filter(e=>e.Activo!=='NO'&&((hayFijo?e.Fijo==='SI':e.Refuerzo!=='SI')||pr.programacion.some(p=>p.EscoltaID===e.ID)));  // solo fijos (y a quien ya tenga programación ese día)
-  $('vista').innerHTML=`<div class="card"><h2>Fecha a programar</h2><label>Fecha</label><input type="date" id="pf" value="${f}" data-chg="pf"><p class="mut">Marca a quienes trabajan ese día. Los que no marques quedan en descanso. Cada escolta recibe un botón CONFIRMAR y tú ves quién ya confirmó.</p></div>
+  $('vista').innerHTML=`<div class="card"><h2>Fecha a programar</h2><label>Fecha</label><input type="date" id="pf" value="${f}" data-chg="pf"><p class="mut">Marca a quienes vas a programar. <b>Lo que ya está programado se conserva siempre</b>: para quitar a alguien usa su botón «✕ Quitar». Cada escolta recibe un botón CONFIRMAR y tú ves quién ya confirmó.</p></div>
   ${dcCard}
   <div class="card" id="cvCard"><h2 style="margin-top:0">🚚 Caravana · ¿quién puede ir?</h2><p class="mut" style="margin-top:0">REPCO la pide, tú le das los nombres. Elige la salida y la app te dice quién está disponible de verdad: sin pasar el tope de horas, con su descanso, sin dejar el TAT sin cubrir, rotando la carga.</p>
   <div class="grid3"><div><label>Salida</label><input type="date" id="cv_f" value="${A.data.cvf||addD(hoyL(),1)}"></div><div><label>Hora</label><input type="time" id="cv_h" value="07:00"></div><div><label>Destino</label><input id="cv_d" placeholder="MANIZALES"></div></div>
@@ -962,13 +962,14 @@ async prog(){
   <div id="cvMapa" style="margin-top:10px"></div><div id="cvRes"></div></div>
   <div class="card" id="pgRap"><h2 style="margin-top:0">⚡ Programación rápida</h2><p class="mut" style="margin-top:0">Marca a los escoltas, escribe la hora y el punto <b>una sola vez</b> y toca «Aplicar». Lo último que usaste queda guardado y sale como botón.</p>
   ${(()=>{const r=RP.get();const cs=(r.combos||[]).map(k=>{const [h,p,t,pl]=k.split('|');return `<button type="button" class="chip" data-act="pgCombo" data-v="${esc(k)}">${esc(h)} · ${esc(p)}${t&&t!=='TAT'?' · '+esc(TIPOS[t]||t):''}</button>`}).join('');return cs?`<label>Repetir una programación anterior (aplica a los marcados)</label><div class="chips">${cs}</div>`:''})()}
-  <div class="row" style="margin:10px 0"><button class="btn ghost sm" data-act="pgTodos">☑ Marcar todos</button><button class="btn ghost sm" data-act="pgNinguno">☐ Ninguno</button><span class="mut" id="pgCont" style="align-self:center"></span></div>
+  <div class="row" style="margin:10px 0"><button class="btn ghost sm" data-act="pgTodos">☑ Marcar todos</button><button class="btn ghost sm" data-act="pgSinProg">☑ Solo los sin programar</button><button class="btn ghost sm" data-act="pgNinguno">☐ Ninguno</button><span class="mut" id="pgCont" style="align-self:center"></span></div>
   <div class="grid2"><div><label>Hora</label><input type="time" id="pg_h" value="${esc((RP.get().horas||[])[0]||'07:30')}">${chipsHora('pg_h')}</div><div><label>Punto / ruta</label><input id="pg_p" value="" placeholder="Ej: SAN DIEGO" autocapitalize="characters">${chipsPunto('pg_p')}</div></div>
   <div class="grid2" style="margin-top:8px"><div><label>Tipo de turno</label><select id="pg_t"><option value="">(no cambiar)</option>${Object.entries(TIPOS).map(([k,n])=>`<option value="${k}">${n}</option>`).join('')}</select></div><div><label>Placa (opcional)</label><input id="pg_l" placeholder="ABC123" autocapitalize="characters"></div></div>
   <div style="margin-top:8px"><label>N° de caravana (obligatorio si el tipo es Caravana)</label><input id="pg_n" inputmode="numeric" maxlength="4" placeholder="Ej: 67"></div>
+  <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="pg_inc" style="width:20px;height:20px"> También cambiar a los que ya tienen programación</label><p class="mut" style="margin:4px 0 0">Sin esta casilla, «Aplicar» solo toca a los marcados que aún no están programados.</p>
   <div class="row" style="margin-top:10px"><button class="btn" data-act="pgAplicar">Aplicar a los marcados</button></div></div>
   <div class="card"><h2>Escoltas del día</h2><div class="scroll"><table id="progTabla"><tr><th>✓</th><th>Escolta</th><th>Hora</th><th>Punto / ruta</th><th>Placa</th><th>Tipo de turno</th><th>Estado</th></tr>
-  ${(()=>{const CV=pr.caravana||{};const fila=(e,x)=>`<tr class="${CV[e.ID]?'enop':''}" data-esc="${esc(e.ID)}" data-pid="${esc(x.ID||'')}" data-car="${esc(carNum(x))}"><td><input type="checkbox" class="pk" ${x.ID?'checked':''} style="width:22px;height:22px"></td><td style="min-width:120px">${esc(nombreCorto(e.Nombre))}${CV[e.ID]?'<br>'+opxB(CV[e.ID])+(CV[e.ID].lugar?'<br><span class="mut" style="font-size:12px">'+esc(CV[e.ID].lugar)+'</span>':''):''}</td><td><input type="time" class="ph" value="${esc(x.Hora||'07:30')}" style="min-width:100px"></td><td><input class="pp" value="${esc(x.Punto||'')}" style="min-width:140px"></td><td><input class="pl" value="${esc(x.Placa||'')}" style="min-width:90px"></td><td><select class="pc">${Object.entries(TIPOS).map(([k,n])=>`<option value="${k}" ${(x.Tipo||'TAT')===k?'selected':''}>${n}</option>`).join('')}</select></td><td>${x.ID?(x.Estado==='CONFIRMADA'?'<span class="badge ok">confirmó</span>':'<span class="badge warn">pendiente</span>'):''}</td></tr>`;
+  ${(()=>{const CV=pr.caravana||{};const fila=(e,x)=>`<tr class="${CV[e.ID]?'enop':''}" data-esc="${esc(e.ID)}" data-pid="${esc(x.ID||'')}" data-car="${esc(carNum(x))}"><td><input type="checkbox" class="pk" ${x.ID?'checked':''} style="width:22px;height:22px"></td><td style="min-width:120px">${esc(nombreCorto(e.Nombre))}${CV[e.ID]?'<br>'+opxB(CV[e.ID])+(CV[e.ID].lugar?'<br><span class="mut" style="font-size:12px">'+esc(CV[e.ID].lugar)+'</span>':''):''}</td><td><input type="time" class="ph" value="${esc(x.Hora||'07:30')}" style="min-width:100px"></td><td><input class="pp" value="${esc(x.Punto||'')}" style="min-width:140px"></td><td><input class="pl" value="${esc(x.Placa||'')}" style="min-width:90px"></td><td><select class="pc">${Object.entries(TIPOS).map(([k,n])=>`<option value="${k}" ${(x.Tipo||'TAT')===k?'selected':''}>${n}</option>`).join('')}</select></td><td>${x.ID?(x.Estado==='CONFIRMADA'?'<span class="badge ok">confirmó</span>':'<span class="badge warn">pendiente</span>')+' <button type="button" class="btn ghost sm" data-act="pgQuitar" data-id="'+esc(x.ID)+'" title="Quitar esta línea de la programación">✕ Quitar</button>':''}</td></tr>`;
     const cab=t=>`<tr><td colspan="7" style="background:var(--bg);font-weight:700;padding:8px 6px">${t}</td></tr>`;
     const cabT=(k,n)=>`<tr><td colspan="7" style="padding:0">${gh(k,n)}</td></tr>`;
     const prog=act.map(e=>[e,pr.programacion.find(p=>p.EscoltaID===e.ID)]);let o='';
@@ -1391,9 +1392,7 @@ async guardarProg(){
   const cv=(A.data.caravanaProg||{}),conf=ls.filter(l=>cv[l.EscoltaID]&&l.Tipo!=='CARAVANA');
   if(conf.length&&!confirm('⚡ Operación adicional: '+conf.map(l=>nombreCorto(((A.data.escoltas||[]).find(x=>x.ID===l.EscoltaID)||{}).Nombre||'')).join(', ')+' está(n) en CARAVANA y lo(s) programas en otro tipo de turno. ¿Continuar?'))return;
   try{
-    // quitar los que se desmarcaron
-    const marcados=ls.map(l=>l.ID).filter(Boolean);
-    for(const p of A.data.prog){if(!marcados.includes(p.ID))await api('eliminarProgramacion',{id:p.ID})}
+    // lo ya programado que no esté marcado se CONSERVA tal cual (para quitarlo está el botón «✕ Quitar»)
     const r=await api('guardarProgramacion',{fecha:f,lineas:ls});ls.forEach(l=>RP.nota(l.Hora,(l.Punto||'').trim(),l.Tipo,l.Placa));toast(`Programación guardada (${r.creados} nuevas, ${r.actualizados} actualizadas)`);irTab('prog')
   }catch(e){toast(e.message,true)}
 },
@@ -1482,13 +1481,20 @@ libresDescargar(){
 async dcCopiarTodos(){const t=A.data.dcTexto||'';try{await navigator.clipboard.writeText(t);toast('Mensaje copiado: pégalo en el grupo de WhatsApp')}catch(e){prompt('Copia este mensaje:',t)}},
 pgTodos(){document.querySelectorAll('#progTabla .pk').forEach(x=>{if(!x.closest('tr').classList.contains('enop'))x.checked=true});ACT.pgContar()},
 pgNinguno(){document.querySelectorAll('#progTabla .pk').forEach(x=>x.checked=false);ACT.pgContar()},
+pgSinProg(){document.querySelectorAll('#progTabla tr[data-esc]').forEach(r=>{const k=r.querySelector('.pk');k.checked=!r.dataset.pid&&!r.classList.contains('enop')});ACT.pgContar()},
+async pgQuitar(d){
+  const x=(A.data.prog||[]).find(p=>p.ID===d.id);
+  if(!confirm('¿Quitar a '+nombreCorto((x&&x.Escolta)||'este escolta')+' de la programación de '+fecha(val('pf'))+'?'))return;
+  try{await api('eliminarProgramacion',{id:d.id});toast('Quitado de la programación');irTab('prog')}catch(e){toast(e.message,true)}
+},
 pgContar(){const n=document.querySelectorAll('#progTabla .pk:checked').length,c=$('pgCont');if(c)c.textContent=n+' marcado(s)'},
 pgAplicar(){
-  const h=val('pg_h'),p=val('pg_p'),t=val('pg_t'),pl=val('pg_l'),nc=val('pg_n').replace(/\D/g,''),rs=[...document.querySelectorAll('#progTabla tr[data-esc]')].filter(r=>r.querySelector('.pk').checked);
-  if(!rs.length)return toast('Marca primero a los escoltas (o toca «Marcar todos»)',true);
+  const h=val('pg_h'),p=val('pg_p'),t=val('pg_t'),pl=val('pg_l'),nc=val('pg_n').replace(/\D/g,''),todos=[...document.querySelectorAll('#progTabla tr[data-esc]')].filter(r=>r.querySelector('.pk').checked),inc=!!($('pg_inc')&&$('pg_inc').checked),rs=todos.filter(r=>inc||!r.dataset.pid);
+  if(!todos.length)return toast('Marca primero a los escoltas (o toca «Solo los sin programar»)',true);
+  if(!rs.length)return toast('Los marcados ya tienen programación y no se tocan. Marca a quienes faltan, o activa «También cambiar a los que ya tienen programación».',true);
   rs.forEach(r=>{if(h)r.querySelector('.ph').value=h;if(p)r.querySelector('.pp').value=p;if(t)r.querySelector('.pc').value=t;if(pl)r.querySelector('.pl').value=pl;r.querySelector('.pc').value=tipoPorPunto(r.querySelector('.pp').value,r.querySelector('.pc').value);if(nc)r.dataset.car=nc});
   if(t==='CARAVANA'&&!nc&&rs.some(r=>!r.dataset.car))return toast('Escribe el N° de caravana',true);
-  toast(`Aplicado a ${rs.length} escolta(s). Revisa y toca «Guardar programación».`)
+  toast(`Aplicado a ${rs.length} escolta(s)`+(todos.length>rs.length?` (${todos.length-rs.length} ya programado(s) sin cambios)`:'')+'. Revisa y toca «Guardar programación».')
 },
 pgCombo(d){const [h,p,t,pl]=String(d.v).split('|');const set=(i,v)=>{const e=$(i);if(e)e.value=v||''};set('pg_h',h);set('pg_p',p);set('pg_t',t);set('pg_l',pl);ACT.pgAplicar()},
 async dcCancelar(d){if(!confirm('¿Quitar este turno de Disponible Prosegur?'))return;try{await api('cancelarDisponible',{id:d.id});toast('Quitado');irTab('prog')}catch(e){toast(e.message,true)}},

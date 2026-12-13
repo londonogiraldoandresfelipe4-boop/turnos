@@ -63,3 +63,9 @@ Solo COPIA: la hoja sigue siendo la fuente. Las fotos siguen en Drive (Supabase 
   Recibos 382 · valor $21.202.012, aprobado $19.513.312 | Caja 39 · $34.681.588 | Partidas 39 · $36.097.864 |
   Documentos 88 | Contactos 17 | Comparendos 23 · $1.680.000 | ComparendosPlacas 16 · $6.880.411.
 - Cada noche (3 a. m.) `espejoNocturno` repite la copia completa y cada hora `espejoSiSucio` corrige fallos.
+
+## Programación (13/12/2026, v2026.12.13-prog3)
+- «Aplicar a los marcados» (programación rápida) ya no pisa a los escoltas que ya tienen programación: solo toca a los marcados sin programar.
+  Casilla «También cambiar a los que ya tienen programación» para el caso contrario. Botón «Solo los sin programar».
+- «Guardar programación» ya no borra lo que no esté marcado. Para quitar a alguien: botón «✕ Quitar» en su fila (pide confirmación).
+- Probado con la función real sobre un DOM simulado (jsdom): nuevos reciben caravana y N.°, los ya programados quedan intactos.
