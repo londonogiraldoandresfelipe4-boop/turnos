@@ -301,7 +301,7 @@ let Q=jp(LS('rt_q'),[]);
 const saveQ=()=>LS('rt_q',JSON.stringify(Q));
 const saveS=()=>{SB_OFF=0;return LS('rt_s',S.token?JSON.stringify({token:S.token,rol:S.rol,id:S.id,nombre:S.nombre,cfg:S.cfg,vista:S.vista}):null)};
 let online=true;
-const APP_VERSION='2026.12.13-prog3-sbOff';
+const APP_VERSION='2026.12.13-tablero-cache';
 const DEV=(()=>{let d=LS('rt_dev');if(!d){d=Math.random().toString(36).slice(2,12)+Date.now().toString(36);LS('rt_dev',d)}return d})();
 let QE=jp(LS('rt_qe'),[]); /* registros que el servidor rechazó: NO se borran, quedan para revisar */
 const saveQE=()=>LS('rt_qe',JSON.stringify(QE));
@@ -316,20 +316,19 @@ const VISTA_OK={L:'pulso,tablero,tableroLectura,listarCaravanas,listarTurnos,lis
 VISTA_OK.G=VISTA_OK.L.concat('ejecutivo,resumenHoras,resumenPeso,reportePuntualidad,puntualidadEquipo,listarSolicitudes,listarDescanso,verFondo,verCaja,exportarCaja,fotoCaja,pendientesCaja,verCuadre,exportarCuadre,exportar,eventosGeo'.split(','));
 VISTA_OK.D=VISTA_OK.G.concat('listarDocumentos,verDocFoto,listarComparendos,listarComparendosPlacas,listarComparendosDet,listarAutorizaciones,verFirmaAutorizacion,libroEstado,verArchivo'.split(','));
 /* Lecturas desde Supabase (etapa 3). Solo el tablero del administrador; todo lo demás sigue en la hoja. Interruptor: LS('rt_nosb','1') lo apaga en ese equipo. */
-const LECTURA_SB=''; /* APAGADO 13/12 11:35: el tablero de Supabase no trae todos los campos de la pantalla. Antes: 'https://rlyehokmetshurddykvf.supabase.co/functions/v1/lectura' */
+const LECTURA_SB='https://rlyehokmetshurddykvf.supabase.co/functions/v1/lectura'; /* solo entrega el último tablero REAL que calculó el servidor (misma forma que la pantalla) */
 async function lecturaSB(accion){
   const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),8000);
   try{
     const r=await fetch(LECTURA_SB,{method:'POST',signal:ac.signal,headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token:S.token,accion})});
     const j=await r.json();
     if(!j||!j.ok||j.data==null||typeof j.data!=='object'){SB_OFF=Date.now()+600000;throw new Error('SB')}
-    return j.data;
+    return accion==='tableroCache'?{data:j.data,edadSeg:+j.edadSeg||0}:j.data;
   }catch(e){if(e&&e.name==='AbortError')SB_OFF=Date.now()+120000;throw e}
   finally{clearTimeout(tm)}
 }
 function api(action,payload,publico,ms){
   if(S.vista&&!publico&&!(VISTA_OK[S.vista]||[]).includes(action))return Promise.reject(Object.assign(new Error('Tu acceso es solo de consulta.'),{ro:true}));
-  if(action==='tablero'&&S.rol==='A'&&!S.vista&&!publico&&LECTURA_SB&&Date.now()>SB_OFF&&!LS('rt_nosb'))return lecturaSB('tablero').catch(()=>api0(action,payload,publico,ms)); /* tablero del administrador: primero Supabase; si falla o no hay sesión registrada, la hoja de siempre */
   const lect=LECT.test(action);
   if(!lect){RC.clear();return api0(action,payload,publico,ms)}  /* una escritura invalida todo lo guardado */
   if(RCX.test(action))return api0(action,payload,publico,ms);
@@ -892,9 +891,21 @@ async ejecutivo(){
   $('vista').innerHTML=h;
 },
 async tablero(){
-  const d=await api(S.rol==='A'?'tablero':'tableroLectura');A.data.tab=d;
+  let real=false;
+  if(S.rol==='A'&&!S.vista&&LECTURA_SB&&Date.now()>SB_OFF&&!LS('rt_nosb')){
+    lecturaSB('tableroCache').then(c=>{
+      const x=c&&c.data;
+      if(real||A.tab!=='tablero'||!x||x.hoy!==hoyL()||c.edadSeg>14400||!Array.isArray(x.abiertos)||!Array.isArray(x.cerradosHoy)||!Array.isArray(x.sinIniciar)||!Array.isArray(x.semana)||!Array.isArray(x.solicitudesPendientes))return;
+      try{VISTAS.tableroPintar(x,c.edadSeg)}catch(e){}   /* si algo no cuadra, se ignora y se espera el dato real */
+    }).catch(()=>{});
+  }
+  const d=await api(S.rol==='A'?'tablero':'tableroLectura');real=true;
+  VISTAS.tableroPintar(d);
+},
+tableroPintar(d,edad){
+  A.data.tab=d;
   const ab=d.abiertos;
-  let h=`<div class="grid3 card"><div class="kpi"><b>${ab.length}</b><span>En turno</span></div><div class="kpi"><b>${d.cerradosHoy.length}</b><span>Cerrados hoy</span></div><div class="kpi"><b>${d.sinIniciar.length}</b><span>Sin iniciar (prog.)</span></div></div>`;
+  let h=(edad!=null?`<div class="banner warn">⏳ Mostrando el último tablero guardado (hace ${edad<90?edad+' s':Math.round(edad/60)+' min'}). Actualizando…</div>`:'')+`<div class="grid3 card"><div class="kpi"><b>${ab.length}</b><span>En turno</span></div><div class="kpi"><b>${d.cerradosHoy.length}</b><span>Cerrados hoy</span></div><div class="kpi"><b>${d.sinIniciar.length}</b><span>Sin iniciar (prog.)</span></div></div>`;
   {const cerca=(d.semana||[]).filter(e=>e.total>=topeP(e,d.tope)-8).sort((p,q)=>q.total-p.total);
    if(cerca.length)h+=`<div class="card" style="border-color:var(--warn)"><h2 style="color:var(--warn)">⏱ Cerca del tope</h2>${cerca.map(e=>`<div class="item"><b>${esc(nombreCorto(e.nombre))}</b>${esRef(e)?' <span class="badge warn">refuerzo</span>':''} <span class="badge ${e.total>=topeP(e,d.tope)?'':'warn'}" ${e.total>=topeP(e,d.tope)?'style="background:var(--badbg);color:var(--bad)"':''}>${f1(e.total)} h</span> <span class="mut">${e.total>=topeP(e,d.tope)?'superó el tope':'faltan '+f1(topeP(e,d.tope)-e.total)+' h'}</span></div>`).join('')}</div>`;
    const cr={};ab.filter(t=>t.Tipo==='CARAVANA').forEach(t=>{const k=String(t.Codigo||'s/n');cr[k]=(cr[k]||0)+1});

@@ -69,3 +69,11 @@ Solo COPIA: la hoja sigue siendo la fuente. Las fotos siguen en Drive (Supabase 
   Casilla «También cambiar a los que ya tienen programación» para el caso contrario. Botón «Solo los sin programar».
 - «Guardar programación» ya no borra lo que no esté marcado. Para quitar a alguien: botón «✕ Quitar» en su fila (pide confirmación).
 - Probado con la función real sobre un DOM simulado (jsdom): nuevos reciben caravana y N.°, los ya programados quedan intactos.
+
+## Tablero instantáneo (13/12/2026, v2026.12.13-tablero-cache)
+Causa del error de las 11:30: el tablero «resumido» de Supabase no tenía la forma que usa la pantalla (nombres, solicitudes, actividad, tel, tope…). Se retiró.
+Nuevo diseño, sin reimplementar nada: el servidor guarda en Supabase (`cache_api`, clave `tablero_A`) el tablero REAL que calcula `tablero_()`, cada vez que
+el administrador lo pide (Apps Script: `sbTableroConCache_`). La web lo pinta al instante (con aviso «hace N min · actualizando…») y lo reemplaza al llegar el real.
+- Solo administrador (sesión registrada en `sesiones`, rol A). Se ignora si es de otro día o tiene >4 h, o si le falta algún campo.
+- Probado en jsdom con el tablero real: caché → real, y real que llega antes que el caché (nunca se pinta el caché).
+- Si Supabase falla: no pasa nada, solo se espera al dato real (como antes).
