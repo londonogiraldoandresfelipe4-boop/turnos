@@ -293,14 +293,15 @@ function precalentarPos(){if(!(POS_MEM&&Date.now()-POS_MEM.t<45000)){const m=POS
 async function notificar(t,b){try{toast(t+(b?': '+b:''));if(navigator.vibrate)navigator.vibrate([200,100,200]);if('Notification' in window&&Notification.permission==='granted'){const reg=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();if(reg)reg.showNotification(t,{body:b||'',icon:'icon-192.png',badge:'icon-192.png'});else new Notification(t,{body:b||'',icon:'icon-192.png'})}}catch(e){}}
 
 /* ================= estado y API ================= */
+let SB_OFF=0; /* Supabase apagado hasta esta hora (ms); se reactiva al guardar una sesión nueva */
 let S={api:LS('rt_api')||'',token:'',rol:'',id:'',nombre:'',cfg:{},vista:''};  /* vista: 'L' (Luz, Coordinadora) o 'G' (Luis Aranda, Gerencia) = acceso de SOLO consulta; en pantalla se dibuja como administrador y el servidor solo deja pasar lecturas */
 const ses=jp(LS('rt_s'),null);
 if(ses&&ses.token){Object.assign(S,ses)}
 let Q=jp(LS('rt_q'),[]);
 const saveQ=()=>LS('rt_q',JSON.stringify(Q));
-const saveS=()=>LS('rt_s',S.token?JSON.stringify({token:S.token,rol:S.rol,id:S.id,nombre:S.nombre,cfg:S.cfg,vista:S.vista}):null);
+const saveS=()=>{SB_OFF=0;return LS('rt_s',S.token?JSON.stringify({token:S.token,rol:S.rol,id:S.id,nombre:S.nombre,cfg:S.cfg,vista:S.vista}):null)};
 let online=true;
-const APP_VERSION='2026.12.13-supabase3';
+const APP_VERSION='2026.12.13-supabase3b';
 const DEV=(()=>{let d=LS('rt_dev');if(!d){d=Math.random().toString(36).slice(2,12)+Date.now().toString(36);LS('rt_dev',d)}return d})();
 let QE=jp(LS('rt_qe'),[]); /* registros que el servidor rechazó: NO se borran, quedan para revisar */
 const saveQE=()=>LS('rt_qe',JSON.stringify(QE));
@@ -316,7 +317,6 @@ VISTA_OK.G=VISTA_OK.L.concat('ejecutivo,resumenHoras,resumenPeso,reportePuntuali
 VISTA_OK.D=VISTA_OK.G.concat('listarDocumentos,verDocFoto,listarComparendos,listarComparendosPlacas,listarComparendosDet,listarAutorizaciones,verFirmaAutorizacion,libroEstado,verArchivo'.split(','));
 /* Lecturas desde Supabase (etapa 3). Solo el tablero del administrador; todo lo demás sigue en la hoja. Interruptor: LS('rt_nosb','1') lo apaga en ese equipo. */
 const LECTURA_SB='https://rlyehokmetshurddykvf.supabase.co/functions/v1/lectura';
-let SB_OFF=0;
 async function lecturaSB(accion){
   const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),8000);
   try{
