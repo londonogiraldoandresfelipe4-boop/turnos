@@ -43,3 +43,13 @@ La app en uso, su servidor y el espejo no cambiaron.
 
 Para conectar (sábado 12, sin caravanas en ruta): que el servidor registre las sesiones, que la web consulte
 la función con respaldo a la hoja, y empezar solo por la pantalla de administrador.
+
+## Etapa 3 · conectada con respaldo (13/12/2026)
+- Web (`web/index.html`, versión 2026.12.13-supabase3): el **tablero del administrador** se pide primero a la función `lectura`
+  de Supabase; si falla, no hay sesión registrada o tarda más de 8 s, usa la hoja como siempre. Si falla, se apaga 10 min (2 min si fue
+  por tiempo). Apagar en un equipo: `localStorage.rt_nosb='1'`.
+- NO se conectó `miEstado` (pantalla del escolta): faltan caravanas, ruta, avisos, ajustes, cambios y compensatorios (ver Etapa 2).
+- Supabase: nueva función `sesion` (registra/revoca el hash de la sesión; misma clave compartida del espejo).
+- Servidor: `apps-script/SupabaseSesion.gs` (pegar en el editor + una línea en el inicio de sesión). Mientras no se pegue,
+  Supabase no tiene sesiones y la app sigue leyendo de la hoja: no cambia nada para nadie.
+- Pendiente: escrituras dobles (etapa 3 del plan original), `miEstado` completo, y que la hoja pase a alimentarse desde Supabase.

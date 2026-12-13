@@ -300,7 +300,7 @@ let Q=jp(LS('rt_q'),[]);
 const saveQ=()=>LS('rt_q',JSON.stringify(Q));
 const saveS=()=>LS('rt_s',S.token?JSON.stringify({token:S.token,rol:S.rol,id:S.id,nombre:S.nombre,cfg:S.cfg,vista:S.vista}):null);
 let online=true;
-const APP_VERSION='2026.12.08-plantilla42';
+const APP_VERSION='2026.12.13-supabase3';
 const DEV=(()=>{let d=LS('rt_dev');if(!d){d=Math.random().toString(36).slice(2,12)+Date.now().toString(36);LS('rt_dev',d)}return d})();
 let QE=jp(LS('rt_qe'),[]); /* registros que el servidor rechazó: NO se borran, quedan para revisar */
 const saveQE=()=>LS('rt_qe',JSON.stringify(QE));
@@ -314,8 +314,22 @@ const RC=new Map(),RCX=/^(pulso|miEstado|ping|saludSistema|estadoAdmin|libroEsta
 const VISTA_OK={L:'pulso,tablero,tableroLectura,listarCaravanas,listarTurnos,listarParadas,listarMovimientos,listarEscoltas,listarProgramacion,verRastro,listarComisiones,verComision,verFoto,exportarViaticos,cambiarClaveVista'.split(',')};
 VISTA_OK.G=VISTA_OK.L.concat('ejecutivo,resumenHoras,resumenPeso,reportePuntualidad,puntualidadEquipo,listarSolicitudes,listarDescanso,verFondo,verCaja,exportarCaja,fotoCaja,pendientesCaja,verCuadre,exportarCuadre,exportar,eventosGeo'.split(','));
 VISTA_OK.D=VISTA_OK.G.concat('listarDocumentos,verDocFoto,listarComparendos,listarComparendosPlacas,listarComparendosDet,listarAutorizaciones,verFirmaAutorizacion,libroEstado,verArchivo'.split(','));
+/* Lecturas desde Supabase (etapa 3). Solo el tablero del administrador; todo lo demás sigue en la hoja. Interruptor: LS('rt_nosb','1') lo apaga en ese equipo. */
+const LECTURA_SB='https://rlyehokmetshurddykvf.supabase.co/functions/v1/lectura';
+let SB_OFF=0;
+async function lecturaSB(accion){
+  const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),8000);
+  try{
+    const r=await fetch(LECTURA_SB,{method:'POST',signal:ac.signal,headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token:S.token,accion})});
+    const j=await r.json();
+    if(!j||!j.ok||j.data==null||typeof j.data!=='object'){SB_OFF=Date.now()+600000;throw new Error('SB')}
+    return j.data;
+  }catch(e){if(e&&e.name==='AbortError')SB_OFF=Date.now()+120000;throw e}
+  finally{clearTimeout(tm)}
+}
 function api(action,payload,publico,ms){
   if(S.vista&&!publico&&!(VISTA_OK[S.vista]||[]).includes(action))return Promise.reject(Object.assign(new Error('Tu acceso es solo de consulta.'),{ro:true}));
+  if(action==='tablero'&&S.rol==='A'&&!S.vista&&!publico&&LECTURA_SB&&Date.now()>SB_OFF&&!LS('rt_nosb'))return lecturaSB('tablero').catch(()=>api0(action,payload,publico,ms)); /* tablero del administrador: primero Supabase; si falla o no hay sesión registrada, la hoja de siempre */
   const lect=LECT.test(action);
   if(!lect){RC.clear();return api0(action,payload,publico,ms)}  /* una escritura invalida todo lo guardado */
   if(RCX.test(action))return api0(action,payload,publico,ms);
