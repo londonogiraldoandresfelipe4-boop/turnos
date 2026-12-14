@@ -21,7 +21,16 @@ body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(
 .r,.g a,.kp div,#q{backdrop-filter:blur(6px)}#q{font-size:19px;border-radius:16px;box-shadow:0 0 0 1px #22e6d322,0 10px 40px #0006}.g a:hover{box-shadow:0 0 24px #22e6d333}.r:hover{box-shadow:0 0 18px #7c8cff33}
 kbd{background:#ffffff14;border:1px solid var(--b);border-radius:6px;padding:1px 6px;font-size:11px;color:var(--m)}
 @media(max-width:560px){.rl{display:none}.kp strong{font-size:22px}}
-</style></head><body>
+.f button{border-color:var(--c,var(--b))}.f button b{margin-left:3px;background:#ffffff18;padding:0 6px;border-radius:99px;font-size:11px}.f button.on{background:var(--c,var(--a));color:#04121a}.f button.on b{background:#00000026}.f .ord{margin-left:auto;border-style:dashed}
+.sm{color:var(--m);margin:4px 0 12px;font-size:13px}.sm b{color:var(--a)}
+.gh{display:flex;justify-content:space-between;align-items:center;margin:18px 0 8px;padding:8px 14px;border-radius:12px;border-left:4px solid var(--c);background:linear-gradient(90deg,color-mix(in srgb,var(--c) 22%,transparent),transparent);font-weight:700;letter-spacing:.3px}.gh i{font-style:normal;font-weight:400;color:var(--m);font-size:12px}
+.gr{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:12px}
+.r{position:relative;border:1px solid color-mix(in srgb,var(--c,#1f2b57) 45%,#1f2b57);border-top:3px solid var(--c,var(--a2));background:linear-gradient(160deg,#101a3acc,#0b1228cc);border-radius:14px;padding:12px 14px 10px;margin:0;box-shadow:0 6px 22px #0006,0 0 0 0 transparent;transition:.18s}.r:hover{transform:translateY(-3px);box-shadow:0 10px 28px #000a,0 0 18px color-mix(in srgb,var(--c) 35%,transparent)}
+.rh{display:flex;align-items:center;gap:8px;margin-bottom:6px}.ic{font-size:20px}.rh .fe{margin-left:auto;float:none}.r h3{font-size:15px;margin:0 0 5px;line-height:1.3}.r h3 a{color:#fff;text-decoration:none}.r h3 a:hover{text-decoration:underline}.r p{font-size:13px;line-height:1.45}
+mark{background:#fde04799;color:#fff;border-radius:3px;padding:0 2px;box-shadow:0 0 8px #fde04755}.vm{color:var(--a)}
+.ab{display:inline-block;margin-top:8px;font-size:12px;color:var(--c);text-decoration:none;border:1px solid var(--c);padding:3px 11px;border-radius:99px}.ab:hover{background:var(--c);color:#04121a}
+.mas{display:block;margin:12px auto 0;background:transparent;border:1px dashed var(--c,var(--a2));color:var(--c,var(--a2));padding:7px 18px;border-radius:99px;cursor:pointer}
+#bd .r{margin-bottom:8px}</style></head><body>
 <div id="lg"><h1>Centro de datos REPCO</h1><div class="s">Ingresa con tu clave</div><input id="cl" type="password" placeholder="Clave" autofocus><button id="en">Entrar</button><div class="x" id="er"></div></div>
 <div class="w" id="ap" hidden>
 <div class="hd"><div class="lo">🛰️</div><div><h1>CENTRO DE DATOS · REPCO</h1><div class="s"><span class="pu"></span>En línea · Seguridad Física Prosegur</div></div><div class="rl"><b id="rj">--:--</b><span class="s" id="fh"></span></div></div><div class="kp" id="kp"></div><div class="s" style="margin-top:12px">Escribe lo que buscas: placa, escolta, fecha, peso, lugar, correo… busca en todo a la vez. <button class="ed" id="sal">salir</button></div>
@@ -44,11 +53,35 @@ var entrar=async function(k){K=k;const r=await api({a:'login'});if(r.ok){localSt
 $('#en').onclick=async()=>{$('#er').textContent='';if(!await entrar($('#cl').value.trim()))$('#er').textContent='Clave incorrecta'};
 $('#cl').onkeydown=e=>{if(e.key==='Enter')$('#en').click()};
 $('#sal').onclick=()=>{localStorage.removeItem('hub-k');location.reload()};
-function pinta(){const fs=['Todo',...Object.keys(tot)];$('#fl').innerHTML=fs.map(f=>`<button class="${f===fil?'on':''}" data-f="${esc(f)}">${esc(f)}${f==='Todo'?'':' '+tot[f]}</button>`).join('');
- const OR=['Turnos','Movimientos','Programación','Escoltas','Gmail','Outlook','Drive','Asistente'];const L=datos.filter(x=>fil==='Todo'||x.fuente===fil).map((x,i)=>[x,i]).sort((a,b)=>(OR.indexOf(a[0].fuente)+1||50)-(OR.indexOf(b[0].fuente)+1||50)||a[1]-b[1]).map(z=>z[0]);
- $('#rs').innerHTML=L.length?L.map(x=>{const t=`<h3><span class="tag">${esc(x.fuente)}</span>${x.url&&x.url!=='asistente'?`<a style="color:inherit" target="_blank" rel="noopener" href="${esc(x.url)}">${esc(x.titulo)}</a>`:esc(x.titulo)}<span class="fe">${esc((x.fecha||'').slice(0,10))}</span></h3><p>${esc(x.detalle)}</p>`;return `<div class="r">${t}</div>`}).join(''):($('#q').value.trim().length>1?'<div class="s">Sin resultados. Prueba con menos letras.</div>':'')}
-$('#fl').onclick=e=>{const f=e.target.dataset.f;if(f){fil=f;pinta()}};
-$('#q').oninput=()=>{clearTimeout(tm);const q=$('#q').value.trim();if(q.length<2){datos=[];tot={};pinta();return}tm=setTimeout(async()=>{const r=await api({a:'buscar',q});if(q!==$('#q').value.trim())return;if(r.error){$('#rs').innerHTML='<div class="x">'+esc(r.error)+'</div>';return}datos=r.r;tot=r.total||{};if(fil!=='Todo'&&!tot[fil])fil='Todo';pinta()},220)};
+var FU={Turnos:['🕒','#22e6d3'],Movimientos:['🚚','#ffb020'],'Programación':['📅','#7c8cff'],Escoltas:['🛡️','#34d399'],Gmail:['✉️','#ff6b6b'],Outlook:['📨','#4da3ff'],Drive:['📁','#f5c542'],Asistente:['🤖','#c084fc'],Libros:['📊','#2dd4bf']};
+var OR=['Turnos','Movimientos','Programación','Escoltas','Libros','Gmail','Outlook','Drive','Asistente'],ord='rel',ver={},pal=[];
+function nrm(t){return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()}
+function acc(w){return nrm(w).replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/a/g,'[aáàä]').replace(/e/g,'[eéèë]').replace(/i/g,'[iíìï]').replace(/o/g,'[oóòö]').replace(/u/g,'[uúùü]').replace(/n/g,'[nñ]')}
+function marca_(t){t=esc(t);if(!pal.length)return t;const re=new RegExp('('+pal.map(acc).join('|')+')','gi');return t.replace(re,'<mark>$1</mark>')}
+function pinta(){const fs=['Todo',...Object.keys(tot)];const sum=Object.values(tot).reduce((a,b)=>a+b,0);
+ $('#fl').innerHTML=fs.map(f=>{const c=(FU[f]||['','#22e6d3'])[1];return `<button class="${f===fil?'on':''}" data-f="${esc(f)}" style="--c:${c}">${(FU[f]||['✦'])[0]} ${esc(f)} <b>${f==='Todo'?sum:tot[f]}</b></button>`}).join('')+(sum?`<button data-o="1" class="ord">${ord==='rel'?'↕ por relevancia':'🗓 más recientes primero'}</button>`:'');
+ let L=datos.filter(x=>fil==='Todo'||x.fuente===fil);
+ if(ord==='fec')L=L.slice().sort((a,b)=>String(b.fecha||'').localeCompare(String(a.fecha||'')));
+ else L=L.map((x,i)=>[x,i]).sort((a,b)=>(OR.indexOf(a[0].fuente)+1||50)-(OR.indexOf(b[0].fuente)+1||50)||a[1]-b[1]).map(z=>z[0]);
+ const cnt={};const out=[];let ocultos={};
+ L.forEach(x=>{const k=x.fuente;cnt[k]=(cnt[k]||0)+1;const lim=fil==='Todo'?8:200;if(cnt[k]>(ver[k]?200:lim)){ocultos[k]=(ocultos[k]||0)+1;return}out.push(x)});
+ const card=x=>{const [ic,c]=FU[x.fuente]||['✦','#7c8cff'];const u=x.url&&x.url!=='asistente'?x.url:'';const d=String(x.detalle||'');return `<div class="r" style="--c:${c}"><div class="rh"><span class="ic">${ic}</span><span class="tag" style="background:${c}22;color:${c}">${esc(x.fuente)}</span><span class="fe">${esc((x.fecha||'').slice(0,10))}</span></div><h3>${u?`<a target="_blank" rel="noopener" href="${esc(u)}">${marca_(x.titulo)}</a>`:marca_(x.titulo)}</h3><p>${marca_(d.slice(0,330))}${d.length>330?'<span class="mr"> … <a href="#" class="vm">ver todo</a></span><span class="rest" hidden>'+marca_(d.slice(330))+'</span>':''}</p>${u?`<a class="ab" target="_blank" rel="noopener" href="${esc(u)}">Abrir ↗</a>`:''}</div>`};
+ let h='';
+ if(fil==='Todo'&&ord==='rel'){OR.concat(Object.keys(tot).filter(k=>OR.indexOf(k)<0)).forEach(k=>{const g=out.filter(x=>x.fuente===k);if(!g.length)return;const [ic,c]=FU[k]||['✦','#7c8cff'];h+=`<div class="gh" style="--c:${c}"><span>${ic} ${esc(k)}</span><i>${tot[k]||g.length} coincidencias</i></div><div class="gr">${g.map(card).join('')}</div>`+(ocultos[k]?`<button class="mas" data-v="${esc(k)}" style="--c:${c}">Ver ${ocultos[k]} más de ${esc(k)}</button>`:'')})}
+ else{h=`<div class="gr">${out.map(card).join('')}</div>`+Object.keys(ocultos).map(k=>`<button class="mas" data-v="${esc(k)}">Ver ${ocultos[k]} más de ${esc(k)}</button>`).join('')}
+ $('#rs').innerHTML=out.length?(`<div class="sm">🔍 ${sum} resultados para <b>${esc($('#q').value.trim())}</b> en ${Object.keys(tot).length} fuentes</div>`+h):($('#q').value.trim().length>1?'<div class="s">Sin resultados. Prueba con menos letras o solo el apellido / la placa.</div>':'')}
+$('#fl').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.o){ord=ord==='rel'?'fec':'rel';pinta();return}const f=b.dataset.f;if(f){fil=f;pinta()}};
+$('#rs').onclick=e=>{const v=e.target.closest('.mas');if(v){ver[v.dataset.v]=1;pinta();return}const m=e.target.closest('.vm');if(m){e.preventDefault();const p=m.closest('p');p.querySelector('.rest').hidden=false;p.querySelector('.mr').hidden=true}};
+var MES={enero:1,febrero:2,marzo:3,abril:4,mayo:5,junio:6,julio:7,agosto:8,septiembre:9,setiembre:9,octubre:10,noviembre:11,diciembre:12};
+function fechas(q){const o=[];let rest=q,m;const z=n=>String(n).padStart(2,'0');const y=new Date().getFullYear();
+ const re1=/(\d{1,2})\s+de\s+([a-záéíóú]+)(?:\s+(?:de\s+)?(\d{4}))?/i;if(m=re1.exec(rest)){const mm=MES[nrm(m[2])];if(mm){o.push((m[3]||y)+'-'+z(mm)+'-'+z(m[1]));rest=rest.replace(m[0],' ')}}
+ const re2=/(\d{1,2})[\/\-.](\d{1,2})(?:[\/\-.](\d{2,4}))?/;if(!o.length&&(m=re2.exec(rest))){const yy=m[3]?(m[3].length===2?'20'+m[3]:m[3]):y;o.push(yy+'-'+z(m[2])+'-'+z(m[1]));rest=rest.replace(m[0],' ')}
+ return {iso:o[0]||'',rest:rest.replace(/\s+/g,' ').trim()}}
+function mezcla(rs){const vis=new Set(),res=[],t={};rs.forEach(r=>(r.r||[]).forEach(x=>{const k=x.fuente+'|'+(x.id||x.titulo)+'|'+(x.detalle||'').slice(0,40);if(vis.has(k))return;vis.add(k);res.push(x);t[x.fuente]=(t[x.fuente]||0)+1}));return {r:res,total:t}}
+$('#q').oninput=()=>{clearTimeout(tm);const q=$('#q').value.trim();if(q.length<2){datos=[];tot={};pinta();return}tm=setTimeout(async()=>{const f=fechas(q);pal=(f.rest||q).split(/\s+/).filter(w=>w.length>1);const qs=[q];if(f.iso){qs.push((f.rest+' '+f.iso).trim());if(f.rest)qs.push(f.rest)}
+ const rs=await Promise.all(qs.map(z=>api({a:'buscar',q:z}).catch(e=>({error:String(e)}))));if(q!==$('#q').value.trim())return;const er=rs.find(r=>r.error);if(er&&!rs.some(r=>r.r)){$('#rs').innerHTML='<div class="x">'+esc(er.error)+'</div>';return}
+ const mz=mezcla(rs.filter(r=>r.r));if(f.iso&&f.rest){const iso=f.iso,d=+iso.slice(8,10);mz.r.sort((a,b)=>(((b.fecha||'').slice(0,10)===iso)||(b.detalle||'').indexOf(iso)>=0)-(((a.fecha||'').slice(0,10)===iso)||(a.detalle||'').indexOf(iso)>=0))}
+ datos=mz.r;tot=mz.total;ver={};if(fil!=='Todo'&&!tot[fil])fil='Todo';pinta()},260)};
 
 /* ===== Bandeja y avisos ===== */
 let band=[],vistos=new Set(JSON.parse(localStorage.getItem('hub-vistos')||'[]')),inicial=!localStorage.getItem('hub-vistos'),sil=JSON.parse(localStorage.getItem('hub-sil')||'[]'),vista='B';
