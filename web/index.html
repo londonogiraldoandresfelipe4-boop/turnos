@@ -301,7 +301,7 @@ let Q=jp(LS('rt_q'),[]);
 const saveQ=()=>LS('rt_q',JSON.stringify(Q));
 const saveS=()=>{SB_OFF=0;return LS('rt_s',S.token?JSON.stringify({token:S.token,rol:S.rol,id:S.id,nombre:S.nombre,cfg:S.cfg,vista:S.vista}):null)};
 let online=true;
-const APP_VERSION='2026.12.14-pendientes-lider';
+const APP_VERSION='2026.12.14-itinerario-asistente';
 const DEV=(()=>{let d=LS('rt_dev');if(!d){d=Math.random().toString(36).slice(2,12)+Date.now().toString(36);LS('rt_dev',d)}return d})();
 let QE=jp(LS('rt_qe'),[]); /* registros que el servidor rechazó: NO se borran, quedan para revisar */
 const saveQE=()=>LS('rt_qe',JSON.stringify(QE));
@@ -610,9 +610,11 @@ function vistaEscolta(){
 const avisadoIni=new Set();
 function alertaInicio(){if(!EST||EST.turno)return;const hoy=hoyL(),tt=EST.tarde||10;if((EST.historial||[]).some(x=>x.Fecha===hoy))return;(EST.programacion||[]).filter(x=>x.Fecha===hoy&&!x.Motivo).forEach(x=>{const dif=mins(naive())-mins(x.Hora),k=x.ID+(dif>=tt?'T':'P');if(dif>=-10&&!avisadoIni.has(k)){avisadoIni.add(k);notificar(dif>=tt?'⛔ Aún no inicias tu turno':'⏰ Tu turno es a las '+x.Hora,dif>=tt?'Inicia o reporta el motivo':'Inícialo en la app');sonido()}})}
 async function cargaEsc(silencio){
-  try{const E=await api('miEstado');E.base=Date.now();EST=E;LS('rt_est',JSON.stringify(E));pintaEsc();autCarga();pendCheck();if(!DOCS_T||Date.now()-DOCS_T>600000){docsCarga(true);cmpCargaEsc()}}
+  try{const E=await api('miEstado');E.base=Date.now();await astProg(E);EST=E;LS('rt_est',JSON.stringify(E));pintaEsc();autCarga();pendCheck();if(!DOCS_T||Date.now()-DOCS_T>600000){docsCarga(true);cmpCargaEsc()}}
   catch(e){if(!silencio&&!e.offline)toast(e.message,true)}
 }
+/* Programación que sale del itinerario del asistente: se suma a la programada en la app (sin duplicar) */
+async function astProg(E){if(S.rol!=='E'||!S.id)return;try{const c=new AbortController();setTimeout(()=>c.abort(),4000);const r=await fetch('https://rlyehokmetshurddykvf.supabase.co/functions/v1/pendientes',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({a:'prog',id:S.id}),signal:c.signal}).then(x=>x.json());const pr=E.programacion=E.programacion||[];(r.items||[]).forEach(x=>{if(!pr.some(p=>p.Fecha===x.Fecha&&(p.EscoltaID===S.id)&&!p.asist&&(String(p.Punto||'').toUpperCase()===x.Punto.toUpperCase()||(x.Placa&&p.Placa===x.Placa))))pr.push(x)})}catch(e){}}
 /* Registros atrasados (peso, viajes, placa y nocturnos que faltan de operaciones abiertas): al abrir la app se le piden al escolta */
 const PEND_URL='https://rlyehokmetshurddykvf.supabase.co/functions/v1/pendientes';let PEND=[],PEND_T=0;
 async function pendApi(b){const r=await fetch(PEND_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(b)});return r.json()}
