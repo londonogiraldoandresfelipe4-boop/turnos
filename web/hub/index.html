@@ -9,13 +9,16 @@
 .f{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 12px}.f button{background:var(--p);border:1px solid var(--b);color:var(--m);padding:5px 11px;border-radius:99px;cursor:pointer;font-size:12.5px}.f button.on{color:#06222a;background:var(--a);border-color:var(--a)}
 .r{background:var(--p);border:1px solid var(--b);border-radius:12px;padding:11px 14px;margin-bottom:8px}.r:hover{border-color:var(--a2)}.r h3{margin:0 0 3px;font-size:15px}.r p{margin:0;color:var(--m);font-size:13px;word-break:break-word}.tag{display:inline-block;font-size:11px;padding:1px 8px;border-radius:99px;background:#7c8cff22;color:var(--a2);margin-right:8px}.fe{float:right;color:var(--m);font-size:12px}
 #lg{max-width:340px;margin:18vh auto;text-align:center}#lg input{width:100%;padding:13px;border-radius:12px;border:1px solid var(--b);background:var(--p);color:var(--t);font-size:16px;margin:12px 0}#lg button{width:100%;padding:13px;border:0;border-radius:12px;background:var(--a);color:#06222a;font-weight:700;font-size:16px;cursor:pointer}
+.tabs{display:flex;gap:8px;margin:8px 0}.tabs button{flex:1;padding:10px;border-radius:12px;border:1px solid var(--b);background:var(--p);color:var(--m);font-size:15px;cursor:pointer}.tabs button.on{color:#06222a;background:var(--a);border-color:var(--a);font-weight:700}
+.nb{display:inline-block;min-width:20px;padding:0 6px;border-radius:99px;background:#ff5d5d;color:#fff;font-size:12px;margin-left:6px}.r.nu{border-color:var(--a);box-shadow:0 0 0 1px #4fd1c544}.cu{white-space:pre-wrap;color:var(--t);margin-top:8px;font-size:13px;display:none}.r.ab .cu{display:block}.ac{display:flex;gap:10px;margin-top:6px}.ac a,.ac button{font-size:12px;color:var(--a);background:none;border:0;cursor:pointer;text-decoration:underline;padding:0}
+#tz{position:fixed;right:14px;bottom:14px;max-width:320px;background:var(--p);border:1px solid var(--a);border-radius:12px;padding:12px 14px;display:none;z-index:9;box-shadow:0 8px 30px #0008}
 .x{color:#ff8a8a;font-size:13px;min-height:18px}.ed{background:none;border:0;color:var(--m);cursor:pointer;font-size:12px;text-decoration:underline}
 </style></head><body>
 <div id="lg"><h1>Centro de datos REPCO</h1><div class="s">Ingresa con tu clave</div><input id="cl" type="password" placeholder="Clave" autofocus><button id="en">Entrar</button><div class="x" id="er"></div></div>
 <div class="w" id="ap" hidden>
 <h1>Centro de datos REPCO</h1><div class="s">Escribe lo que buscas: placa, escolta, fecha, peso, lugar, correo… busca en todo a la vez. <button class="ed" id="sal">salir</button></div>
-<input id="q" placeholder="Buscar en todo… (ej: SNB719, Gómez Oscar, Civechi, 12 de diciembre)" autocomplete="off">
-<div class="f" id="fl"></div><div id="rs"></div>
+<div class="tabs"><button id="tB" class="on">🔎 Buscar</button><button id="tC">📥 Bandeja<span class="nb" id="nn" hidden>0</span></button></div><div id="vB"><input id="q" placeholder="Buscar en todo… (ej: SNB719, Gómez Oscar, Civechi, 12 de diciembre)" autocomplete="off">
+<div class="f" id="fl"></div><div id="rs"></div></div><div id="vC" hidden><div class="s" style="margin:6px 0 10px"><button class="ed" id="avi">🔔 Activar avisos de correos nuevos</button> <button class="ed" id="mar">marcar todo como leído</button> <button class="ed" id="sil">silenciados</button></div><div id="bd"></div></div><div id="tz"></div>
 <div class="s" style="margin:26px 0 6px">Accesos directos <button class="ed" id="eds">editar enlaces</button></div><div class="g" id="gr"></div></div>
 <script>
 const API='https://rlyehokmetshurddykvf.supabase.co/functions/v1/hub';
@@ -27,7 +30,7 @@ function enlaces(){let e=ENL;try{const g=JSON.parse(localStorage.getItem('hub-en
 function pintaEnl(){$('#gr').innerHTML=enlaces().map(x=>x[2]?`<a href="${esc(x[2])}" target="_blank" rel="noopener"><b>${x[0]}</b>${esc(x[1])}</a>`:`<a href="#" onclick="setEnl('${esc(x[1])}');return false"><b>${x[0]}</b>${esc(x[1])}<br><small class="s">configurar enlace</small></a>`).join('')}
 window.setEnl=n=>{const u=prompt('Pega el enlace de '+n+' (por ejemplo la dirección donde guardas el archivo o la página).');if(!u)return;const e=enlaces().map(x=>x[1]===n?[x[0],x[1],u]:x);localStorage.setItem('hub-enl',JSON.stringify(e));pintaEnl()};
 $('#eds').onclick=()=>{const n=prompt('Nombre del acceso a cambiar o agregar (si no existe se crea):');if(!n)return;const u=prompt('Enlace de '+n+':');if(!u)return;let e=enlaces();if(e.find(x=>x[1]===n))e=e.map(x=>x[1]===n?[x[0],n,u]:x);else e=[...e,['🔗',n,u]];localStorage.setItem('hub-enl',JSON.stringify(e));pintaEnl()};
-async function entrar(k){K=k;const r=await api({a:'login'});if(r.ok){localStorage.setItem('hub-k',k);$('#lg').hidden=true;$('#ap').hidden=false;pintaEnl();$('#q').focus();return true}K='';localStorage.removeItem('hub-k');return false}
+var entrar=async function(k){K=k;const r=await api({a:'login'});if(r.ok){localStorage.setItem('hub-k',k);$('#lg').hidden=true;$('#ap').hidden=false;pintaEnl();$('#q').focus();return true}K='';localStorage.removeItem('hub-k');return false}
 $('#en').onclick=async()=>{$('#er').textContent='';if(!await entrar($('#cl').value.trim()))$('#er').textContent='Clave incorrecta'};
 $('#cl').onkeydown=e=>{if(e.key==='Enter')$('#en').click()};
 $('#sal').onclick=()=>{localStorage.removeItem('hub-k');location.reload()};
@@ -36,5 +39,32 @@ function pinta(){const fs=['Todo',...Object.keys(tot)];$('#fl').innerHTML=fs.map
  $('#rs').innerHTML=L.length?L.map(x=>{const t=`<h3><span class="tag">${esc(x.fuente)}</span>${x.url&&x.url!=='asistente'?`<a style="color:inherit" target="_blank" rel="noopener" href="${esc(x.url)}">${esc(x.titulo)}</a>`:esc(x.titulo)}<span class="fe">${esc((x.fecha||'').slice(0,10))}</span></h3><p>${esc(x.detalle)}</p>`;return `<div class="r">${t}</div>`}).join(''):($('#q').value.trim().length>1?'<div class="s">Sin resultados. Prueba con menos letras.</div>':'')}
 $('#fl').onclick=e=>{const f=e.target.dataset.f;if(f){fil=f;pinta()}};
 $('#q').oninput=()=>{clearTimeout(tm);const q=$('#q').value.trim();if(q.length<2){datos=[];tot={};pinta();return}tm=setTimeout(async()=>{const r=await api({a:'buscar',q});if(q!==$('#q').value.trim())return;if(r.error){$('#rs').innerHTML='<div class="x">'+esc(r.error)+'</div>';return}datos=r.r;tot=r.total||{};if(fil!=='Todo'&&!tot[fil])fil='Todo';pinta()},220)};
+
+/* ===== Bandeja y avisos ===== */
+let band=[],vistos=new Set(JSON.parse(localStorage.getItem('hub-vistos')||'[]')),inicial=!localStorage.getItem('hub-vistos'),sil=JSON.parse(localStorage.getItem('hub-sil')||'[]'),vista='B';
+const rem=x=>{const m=/^De (.*?) para /.exec(x.texto||'');return (m?m[1]:(x.fuente||'')).trim()};
+const sileado=x=>sil.some(t=>rem(x).toLowerCase().includes(t.toLowerCase()));
+const guardaV=()=>localStorage.setItem('hub-vistos',JSON.stringify([...vistos].slice(-1500)));
+function nuevos(){return band.filter(x=>!vistos.has(x.id)&&!sileado(x))}
+function marca(){const n=nuevos().length;$('#nn').hidden=!n;$('#nn').textContent=n;document.title=(n?'('+n+') ':'')+'Centro de datos REPCO'}
+function toast(t,u){const z=$('#tz');z.innerHTML=t;z.style.display='block';z.onclick=()=>{z.style.display='none';tab('C')};clearTimeout(z._t);z._t=setTimeout(()=>z.style.display='none',9000)}
+function sonido(){try{const c=new (window.AudioContext||window.webkitAudioContext)(),o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);o.frequency.value=880;g.gain.value=.08;o.start();setTimeout(()=>{o.frequency.value=1175},120);setTimeout(()=>{o.stop();c.close()},260)}catch(_){}}
+function pintaB(){const L=band;$('#bd').innerHTML=L.length?L.map(x=>{const nu=!vistos.has(x.id)&&!sileado(x);const d=(x.texto||'').replace(/^De .*? para .*? — /,'');return `<div class="r${nu?' nu':''}" data-id="${esc(x.id)}"><h3><span class="tag">${esc(x.fuente)}</span>${esc(x.titulo)}<span class="fe">${esc((x.fecha||'').slice(0,16).replace('T',' '))}</span></h3><p>${esc(rem(x))} — ${esc(d.slice(0,160))}</p><div class="cu">${esc(d)}</div><div class="ac">${x.url?`<a href="${esc(x.url)}" target="_blank" rel="noopener">Abrir en ${esc(x.fuente)}</a>`:''}<button data-si="${esc(rem(x))}">Silenciar remitente</button></div></div>`}).join(''):'<div class="s">Aún no hay correos indexados.</div>';marca()}
+$('#bd').onclick=e=>{const si=e.target.dataset.si;if(si){sil.push(si);localStorage.setItem('hub-sil',JSON.stringify(sil));pintaB();return}if(e.target.closest('a'))return;const r=e.target.closest('.r');if(!r)return;r.classList.toggle('ab');vistos.add(r.dataset.id);guardaV();r.classList.remove('nu');marca()};
+$('#mar').onclick=()=>{band.forEach(x=>vistos.add(x.id));guardaV();pintaB()};
+$('#sil').onclick=()=>{const t=prompt('Remitentes silenciados (separados por coma). Edita o borra:',sil.join(', '));if(t===null)return;sil=t.split(',').map(z=>z.trim()).filter(Boolean);localStorage.setItem('hub-sil',JSON.stringify(sil));pintaB()};
+$('#avi').onclick=async()=>{if(!('Notification' in window)){alert('Este navegador no permite avisos.');return}const p=await Notification.requestPermission();$('#avi').textContent=p==='granted'?'🔔 Avisos activados (con la página abierta)':'🔕 Avisos bloqueados en el navegador'};
+if('Notification' in window&&Notification.permission==='granted')setTimeout(()=>{$('#avi').textContent='🔔 Avisos activados (con la página abierta)'},0);
+async function sondeo(primero){const r=await api({a:'bandeja'});if(!r.r)return;const antes=new Set(band.map(x=>x.id));band=r.r;
+ if(inicial&&primero){band.forEach(x=>vistos.add(x.id));inicial=false;guardaV()}
+ else if(!primero){const nu=band.filter(x=>!antes.has(x.id)&&!vistos.has(x.id)&&!sileado(x)&&(Date.now()-new Date(x.fecha||0)<864e5));
+  if(nu.length){sonido();const t=nu.length===1?`<b>${esc(nu[0].fuente)}</b> · ${esc(rem(nu[0]))}<br>${esc(nu[0].titulo)}`:`<b>${nu.length} correos nuevos</b><br>${esc(nu[0].titulo)}`;toast(t);
+   if('Notification' in window&&Notification.permission==='granted'){try{const n=new Notification(nu.length===1?rem(nu[0]):nu.length+' correos nuevos',{body:nu[0].titulo,tag:'hub'});n.onclick=()=>{focus();tab('C')}}catch(_){}}}}
+ pintaB()}
+function tab(v){vista=v;$('#vB').hidden=v!=='B';$('#vC').hidden=v!=='C';$('#tB').classList.toggle('on',v==='B');$('#tC').classList.toggle('on',v==='C');if(v==='C')sondeo(false)}
+$('#tB').onclick=()=>tab('B');$('#tC').onclick=()=>tab('C');
+let sd;function arranca(){sondeo(true);clearInterval(sd);sd=setInterval(()=>{if(!document.hidden||true)sondeo(false)},30000)}
+
+const _e=entrar;entrar=async k=>{const ok=await _e(k);if(ok)arranca();return ok};
 if(K)entrar(K);
 </script></body></html>
