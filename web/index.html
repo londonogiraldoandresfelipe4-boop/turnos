@@ -1538,13 +1538,18 @@ pgAplicar(){
 },
 pgCombo(d){const [h,p,t,pl]=String(d.v).split('|');const set=(i,v)=>{const e=$(i);if(e)e.value=v||''};set('pg_h',h);set('pg_p',p);set('pg_t',t);set('pg_l',pl);ACT.pgAplicar()},
 async dcCancelar(d){if(!confirm('¿Quitar este turno de Disponible Prosegur?'))return;try{await api('cancelarDisponible',{id:d.id});toast('Quitado');irTab('prog')}catch(e){toast(e.message,true)}},
-msgProg(){
+/* análisis de ruta (herramienta "Análisis de ruta Manizales"): su texto se agrega al mensaje de CARAVANA para todos los escoltas */
+async rutaCargar(){try{const c=new AbortController(),t=setTimeout(()=>c.abort(),5000);const r=await fetch('https://rlyehokmetshurddykvf.supabase.co/functions/v1/ruta-resumen',{signal:c.signal});clearTimeout(t);const j=await r.json();A.data.rutaWA=(j&&j.texto)?j:null}catch(e){A.data.rutaWA=null}},
+rutaBloque(){const r=A.data.rutaWA;if(!r||!r.texto)return '\n\n🛣️ (Sin análisis de ruta publicado: consulta con el coordinador la ruta y el estado de la vía antes de salir.)';const h=r.ts?(Date.now()-new Date(r.ts))/36e5:99;return '\n\n'+r.texto+(h>12?`\n⚠️ Este análisis es de hace ${Math.round(h)} h: confirma la vía antes de salir.`:'')},
+rutaInfo(){const r=A.data.rutaWA;if(!r||!r.texto)return '<div class="banner warn" style="margin:6px 0">🛣️ No hay análisis de ruta publicado. Abre la herramienta de análisis de ruta y pulsa «Publicar recomendaciones»; los mensajes de caravana saldrán sin recomendaciones de ruta.</div>';const h=(Date.now()-new Date(r.ts))/36e5;return `<div class="banner ${h>12?'warn':'ok'}" style="margin:6px 0">🛣️ Los mensajes de <b>caravana</b> incluirán las recomendaciones de ruta publicadas ${new Date(r.ts).toLocaleString('es-CO',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})} (${esc(r.ruta||'')})${h>12?' — <b>tienen más de 12 h: vuelve a calcular y publicar la ruta</b>':''}.</div>`},
+async msgProg(){
   const f=val('pf'),ls=ACT.lineasProg();if(!ls.length)return toast('No hay escoltas marcados',true);
+  if(ls.some(l=>l.Tipo==='CARAVANA'))await ACT.rutaCargar();
   const link=location.origin+location.pathname+'#api='+encodeURIComponent(S.api);
   const E=id=>(A.data.escoltas||[]).find(x=>x.ID===id)||{};
   A.data.mp={f,link,ls:ls.map((l,n)=>({...l,n,cod:((String(l.Punto||'').match(/\b(\d{2,5})\b/)||[])[1]||'')}))};
   const L=A.data.mp.ls;
-  let m=`<h2 style="margin-top:0">WhatsApp · ${fecha(f)}</h2><p class="mut" style="margin-top:0">Cada mensaje se arma según la operación. En <b>Caravana</b> escribe el N.º de caravana: los que tengan el mismo número se ven entre sí (el líder recibe a sus dos compañeros). Si lo guardaste hace poco, usa primero "Guardar programación".</p>`;
+  let m=`<h2 style="margin-top:0">WhatsApp · ${fecha(f)}</h2>${ls.some(l=>l.Tipo==='CARAVANA')?ACT.rutaInfo():''}<p class="mut" style="margin-top:0">Cada mensaje se arma según la operación. En <b>Caravana</b> escribe el N.º de caravana: los que tengan el mismo número se ven entre sí (el líder recibe a sus dos compañeros). Si lo guardaste hace poco, usa primero "Guardar programación".</p>`;
   ORD_T.forEach(k=>{const it=L.filter(l=>l.Tipo===k);if(!it.length)return;
     m+=`<div class="gh tp-${k}">${esc(TIPOS[k]).toUpperCase()} <span>(${it.length})</span> <button class="btn ghost sm" style="float:right" data-act="mpGrupo" data-k="${k}">Mensaje del grupo</button></div>`;
     m+=it.map((l,ix)=>{const e=E(l.EscoltaID);
@@ -1568,6 +1573,7 @@ mpTxt(l){
       else t+=`\n\n👥 *Equipo de la caravana:*\n👑 Líder:\n${fila(lid)}\nCompañero(s):\n`+otros.filter(x=>x!==lid).map(fila).join('\n');
     }else t+=`\n\n(Aún no tienes compañeros asignados en esta caravana.)`;
   }
+  if(k==='CARAVANA')t+=ACT.rutaBloque();
   return t+waCola(k)+`\n\nConfírmala en la app: ${mp.link}`;
 },
 mpLeer(){const mp=A.data.mp;document.querySelectorAll('.mp_cod').forEach(i=>{const l=mp.ls[+i.dataset.n];if(l)l.cod=i.value.replace(/\D/g,'')});document.querySelectorAll('.mp_lid').forEach(i=>{const l=mp.ls[+i.dataset.n];if(l)l.lider=i.checked})},
@@ -1576,11 +1582,13 @@ mpGrupo(d){ACT.mpLeer();const mp=A.data.mp,k=d.k,it=mp.ls.filter(l=>l.Tipo===k),
   let t=`*${TIPOS[k].toUpperCase()} — ${fecha(mp.f).toUpperCase()}*\n`;
   if(k==='CARAVANA'){const cods=[...new Set(it.map(l=>l.cod||''))];cods.forEach(c=>{const eq=it.filter(l=>(l.cod||'')===c),lid=eq.find(x=>x.lider)||eq[0];t+=`\n${c?'*Caravana '+c+'*':'*Sin código*'} — ${eq[0].Hora} — ${eq[0].Punto}${eq[0].Placa?' — '+eq[0].Placa:''}\n`+eq.map(l=>`${l===lid?'👑 Líder: ':'• '}${nombreCorto(E(l.EscoltaID).Nombre)}`).join('\n')+'\n'})}
   else t+=it.map(l=>`• ${nombreCorto(E(l.EscoltaID).Nombre)} — ${l.Hora} — ${l.Punto}${l.Placa?' — '+l.Placa:''}`).join('\n');
+  if(k==='CARAVANA')t+=ACT.rutaBloque();
   t+=waCola(k)+''+`\n\nConfirma tu turno en la app: ${mp.link}`;
   window.open(wa('',t),'_blank','noopener')},
 mpTodo(){ACT.mpLeer();const mp=A.data.mp,E=id=>(A.data.escoltas||[]).find(x=>x.ID===id)||{};
   let t=`*PROGRAMACIÓN ${fecha(mp.f).toUpperCase()}*\n`;
   ORD_T.forEach(k=>{const it=mp.ls.filter(l=>l.Tipo===k);if(!it.length)return;t+=`\n*${TIPOS[k].toUpperCase()}*\n`+it.map(l=>`• ${nombreCorto(E(l.EscoltaID).Nombre)}${k==='CARAVANA'&&l.cod?' (car. '+l.cod+(l.lider?' · líder':'')+')':''} — ${l.Hora} — ${l.Punto}${l.Placa?' — '+l.Placa:''}`).join('\n')+'\n'});
+  if(mp.ls.some(l=>l.Tipo==='CARAVANA'))t+=ACT.rutaBloque()+'\n';
   t+=WA_UBIC+`\n• Reporta la salida y la llegada a cada punto (sin importar la hora) y toda novedad.\n• Movimiento de bodega: reporta el peso y el número de viajes movidos.`+`\n\n📞 *Importante:*\n• En el punto, comunícate con la Central REPCO 3043901198 (Disponibles Prosegur: Central Prosegur 3205655102 para la asignación de funciones).\n• No puedes retirarte sin ser autorizado.\n\nConfirma tu turno en la app: ${mp.link}`;
   window.open(wa('',t),'_blank','noopener')},
 copiarTxt(){navigator.clipboard.writeText($('mt').value).then(()=>toast('Copiado'),()=>toast('No se pudo copiar',true))},
