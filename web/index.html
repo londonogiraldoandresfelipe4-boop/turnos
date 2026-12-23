@@ -30,6 +30,7 @@ textarea{min-height:80px}
 button{font:inherit;cursor:pointer}
 .btn{display:inline-block;border:0;border-radius:12px;padding:13px 16px;background:var(--acc);color:#fff;font-weight:600;text-align:center;text-decoration:none}
 .btn.big{width:100%;padding:20px;font-size:20px}
+.mppelo{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}.mppelo button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:4px 2px 6px;font:inherit;font-size:12px;line-height:1.15;color:inherit;background:none;border:2px solid var(--line,#334);border-radius:10px}.mppelo i{display:block;width:100%;aspect-ratio:1;border-radius:7px;background:url(pelo.webp) 0 0/500% 400%}.mppelo button[aria-pressed=true]{border-color:var(--acc);font-weight:700;box-shadow:0 0 0 1px var(--acc)}#mp_prev{margin:10px 0;text-align:center}#mp_prev img{max-height:220px;max-width:100%;border-radius:12px}#mp [hidden]{display:none!important}
 .btn.ok{background:var(--ok)}.btn.bad{background:var(--bad)}.btn.warn{background:var(--warn)}
 .btn.ghost{background:transparent;color:var(--acc);border:1px solid var(--acc)}
 .btn.sm{padding:8px 12px;font-size:14px;border-radius:9px}
@@ -301,7 +302,7 @@ let Q=jp(LS('rt_q'),[]);
 const saveQ=()=>LS('rt_q',JSON.stringify(Q));
 const saveS=()=>{SB_OFF=0;return LS('rt_s',S.token?JSON.stringify({token:S.token,rol:S.rol,id:S.id,nombre:S.nombre,cfg:S.cfg,vista:S.vista}):null)};
 let online=true;
-const APP_VERSION='2026.12.14-itinerario-asistente';
+const APP_VERSION='2026.12.23-mi-perfil';
 const DEV=(()=>{let d=LS('rt_dev');if(!d){d=Math.random().toString(36).slice(2,12)+Date.now().toString(36);LS('rt_dev',d)}return d})();
 let QE=jp(LS('rt_qe'),[]); /* registros que el servidor rechazó: NO se borran, quedan para revisar */
 const saveQE=()=>LS('rt_qe',JSON.stringify(QE));
@@ -525,7 +526,7 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').then(r
 window.addEventListener('online',()=>{online=true;flush();pintaEstado()});
 window.addEventListener('offline',()=>{online=false;pintaEstado()});
 
-function salir(silencio){S.token='';S.rol='';S.id='';S.nombre='';S.vista='';saveS();LS('rt_est',null);clearInterval(T.pulso);clearInterval(T.tic);if(!silencio)toast('Sesión cerrada');vistaLogin()}
+function salir(silencio){MP=null;MP_T=0;S.token='';S.rol='';S.id='';S.nombre='';S.vista='';saveS();LS('rt_est',null);clearInterval(T.pulso);clearInterval(T.tic);if(!silencio)toast('Sesión cerrada');vistaLogin()}
 const T={};
 function arrancar(){
   if(!S.api)return vistaConfigApi();
@@ -610,7 +611,7 @@ function vistaEscolta(){
 const avisadoIni=new Set();
 function alertaInicio(){if(!EST||EST.turno)return;const hoy=hoyL(),tt=EST.tarde||10;if((EST.historial||[]).some(x=>x.Fecha===hoy))return;(EST.programacion||[]).filter(x=>x.Fecha===hoy&&!x.Motivo).forEach(x=>{const dif=mins(naive())-mins(x.Hora),k=x.ID+(dif>=tt?'T':'P');if(dif>=-10&&!avisadoIni.has(k)){avisadoIni.add(k);notificar(dif>=tt?'⛔ Aún no inicias tu turno':'⏰ Tu turno es a las '+x.Hora,dif>=tt?'Inicia o reporta el motivo':'Inícialo en la app');sonido()}})}
 async function cargaEsc(silencio){
-  try{const E=await api('miEstado');E.base=Date.now();await astProg(E);EST=E;LS('rt_est',JSON.stringify(E));pintaEsc();autCarga();pendCheck();if(!DOCS_T||Date.now()-DOCS_T>600000){docsCarga(true);cmpCargaEsc()}}
+  try{const E=await api('miEstado');E.base=Date.now();await astProg(E);EST=E;LS('rt_est',JSON.stringify(E));pintaEsc();autCarga();pendCheck();mpCarga();if(!DOCS_T||Date.now()-DOCS_T>600000){docsCarga(true);cmpCargaEsc()}}
   catch(e){if(!silencio&&!e.offline)toast(e.message,true)}
 }
 /* Programación que sale del itinerario del asistente: se suma a la programada en la app (sin duplicar) */
@@ -618,7 +619,7 @@ async function astProg(E){if(S.rol!=='E'||!S.id)return;try{const c=new AbortCont
 /* Registros atrasados (peso, viajes, placa y nocturnos que faltan de operaciones abiertas): al abrir la app se le piden al escolta */
 const PEND_URL='https://rlyehokmetshurddykvf.supabase.co/functions/v1/pendientes';let PEND=[],PEND_T=0;
 async function pendApi(b){const r=await fetch(PEND_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(b)});return r.json()}
-async function pendCheck(){if(S.rol!=='E'||!S.id||Date.now()-PEND_T<300000)return;PEND_T=Date.now();try{const r=await pendApi({a:'mios',id:S.id});PEND=r.items||[];if(PEND.length)pendPinta()}catch(e){}}
+async function pendCheck(){if(S.rol!=='E'||!S.id||Date.now()-PEND_T<300000)return;PEND_T=Date.now();try{const r=await pendApi({a:'mios',id:S.id});PEND=r.items||[];if(PEND.length){if($('mp'))PEND_T=0;else pendPinta()}}catch(e){}}
 function pendPinta(){
   if(!PEND.length){closeModal();toast('Listo, no te falta nada por registrar');return}
   modal(`<h2 style="margin-top:0">📝 Te falta registrar</h2><p class="mut" style="margin-top:0">Operaciones anteriores quedaron sin estos datos. Complétalos (son obligatorios y deben ser correctos): quedan anotados solos en el asistente.</p>${PEND.map(x=>{const n=x.tipo==='NOC',k=x.id;return `<div class="item" style="border-left:4px solid ${n?'#6b4bd8':'var(--ok)'}"><b>${n?'🌙 Nocturno':'📦 Movimiento de bodega'}</b> · ${esc(fecha(x.fecha))}${x.ruta&&!n?'<br><span class="mut">'+esc(x.ruta)+'</span>':''}
@@ -694,6 +695,7 @@ function pintaEsc(){
     ${(EST.paradas||[]).length?`<div style="margin-top:12px">${EST.paradas.slice().reverse().map(p=>`<div class="item"><b>${hm(p.Momento)}</b> ${esc(p.Tipo)} <span class="mut">${esc(p.Nota||'')}</span></div>`).join('')}</div>`:''}
     ${(EST.movimientos||[]).length?`<div style="margin-top:8px">${EST.movimientos.slice().reverse().map(p=>`<div class="item"><b>${hm(p.Momento)}</b> ${esc(p.Ruta)} · ${esc(p.Placa)} · ${esc(p.Viajes)} viaje(s)${+p.PesoKg?' · '+esc(p.PesoKg)+' kg':''}</div>`).join('')}</div>`:''}</div>`;
   }
+  h+=mpBanner();
   const rt=EST.ruta||[];
   if(rt.length){const wa=t=>{let d=String(t||'').replace(/\D/g,'');if(d.length===10)d='57'+d;return d?`<a class="btn ghost sm" target="_blank" rel="noopener" href="https://wa.me/${d}">WhatsApp</a>`:''};
     h+=`<div class="card"><h2>🚚 Caravanas de hoy</h2><p class="mut" style="margin-top:0">Si tienes una novedad, comunícate con la otra caravana.</p>${rt.map(g=>`<div class="item" ${g.mia?'style="border-left:4px solid #1b9e4b"':''}><b>${g.codigo?'Caravana '+esc(g.codigo):'Caravana'}</b> ${g.mia?'<span class="badge ok">la tuya</span>':''} <span class="badge ${g.enRuta?'ok':'warn'}">${g.enRuta?'en ruta':'sale '+esc(g.hora)}</span>${g.destino?'<br><span class="mut">'+esc(g.destino)+'</span>':''}${g.escoltas.slice().sort((a,b)=>(b.l?1:0)-(a.l?1:0)).map(e=>`<div class="row" style="margin-top:6px"><div class="grow">${esc(nombreCorto(e.n))}${e.l?' <span class="mut">(líder)</span>':''}</div>${g.mia&&e.id===S.id?'':wa(e.t)}</div>`).join('')}</div>`).join('')}</div>`}
@@ -1299,7 +1301,7 @@ cierreIrNoc(){closeModal();ACT.abrirNoc()},
 async cerrar(){const b=$('c_go');const t=EST&&EST.turno;if(nocProg()&&!nocReg().length){toast('Registra el nocturno (localidad y peso) antes de cerrar el turno',true);return}const falta=t&&t.Tipo==='MOVIMIENTO'&&kgTurno()<=0,sp=!!($('c_sp')&&$('c_sp').checked);
   if(falta&&!sp){toast('Registra el peso movido antes de cerrar el turno',true);return}
   if(falta&&sp&&val('c_obs').trim().length<5){toast('Explica en observaciones por qué no se movió carga',true);return}
-  b.disabled=true;try{const p=t&&t.Tipo==='CARAVANA'?{}:await getPos(8000);const pg=t&&t.Tipo==='CARAVANA'?GPS.q.filter(x=>x.uid===S.id).slice(0,300):[];const r=await accion('cerrarTurno',{obs:val('c_obs'),sinPeso:sp,...p,...(pg.length?{pts:pg.map(x=>x.p)}:{})});if(pg.length){GPS.q=GPS.q.filter(x=>!pg.includes(x));gpsSave()}closeModal();toast(r.offline?'Cierre guardado':'Turno cerrado: '+fh(r.horas)+(r.km?' · '+f1(r.km)+' km':''));if(!r.offline){aplicarLocal('cerrarTurno',{});cargaEsc(true)}}catch(e){toast(e.message==='PESO_FALTANTE'?'Registra el peso movido antes de cerrar el turno':e.message,true);b.disabled=false}},
+  b.disabled=true;try{const p=t&&t.Tipo==='CARAVANA'?{}:await getPos(8000);const pg=t&&t.Tipo==='CARAVANA'?GPS.q.filter(x=>x.uid===S.id).slice(0,300):[];const r=await accion('cerrarTurno',{obs:val('c_obs'),sinPeso:sp,...p,...(pg.length?{pts:pg.map(x=>x.p)}:{})});if(pg.length){GPS.q=GPS.q.filter(x=>!pg.includes(x));gpsSave()}closeModal();toast(r.offline?'Cierre guardado':'Turno cerrado: '+fh(r.horas)+(r.km?' · '+f1(r.km)+' km':''));if(!r.offline){aplicarLocal('cerrarTurno',{});cargaEsc(true);mpTrasCierre()}}catch(e){toast(e.message==='PESO_FALTANTE'?'Registra el peso movido antes de cerrar el turno':e.message,true);b.disabled=false}},
 async confirmarProg(d){try{await api('confirmarProgramacion',{id:d.id});toast('Confirmado');cargaEsc(true)}catch(e){toast(e.message,true)}},
 abrirPin(){modal(`<h2 style="margin-top:0">Cambiar PIN</h2><label>PIN actual</label><input id="n_a" type="password" inputmode="numeric"><label>PIN nuevo (6 a 8 números)</label><input id="n_n" type="password" inputmode="numeric" maxlength="8"><br><button class="btn big" data-act="cambiarPin">Guardar</button>`)},
 async cambiarPin(){try{const r=await api('cambiarMiPin',{actual:val('n_a'),nuevo:val('n_n')});S.token=r.token;saveS();closeModal();toast('PIN cambiado')}catch(e){toast(e.message,true)}},
@@ -2554,6 +2556,77 @@ ACT.cmpVGuiaDeudaOk=async()=>{const e=A.cmpVQ[A.cmpVI],c=parseInt(val('cm_gc').r
   try{await api('registrarComparendoPlaca',{placa:e.placa,estado:'DEUDA',cantidad:c,total:t,obs:''});A.cmpVI++;cmpVGuiaPinta(false)}catch(x){toast(x.message,true)}};
 ACT.cmpVGuiaSaltar=()=>{A.cmpVI++;cmpVGuiaPinta(false)};
 ACT.cmpVGuiaSalir=()=>{closeModal();irTab('comparendos')};
+
+/* --- MI PERFIL: el escolta completa los datos que faltan (foto, tallas, sangre, moto, arma, emergencia). Sale al cerrar turno y queda en la pantalla principal.
+   Se pide DESPUÉS de cerrar para no alargar las horas del turno. Solo se piden los pasos incompletos. --- */
+const MP_URL='https://rlyehokmetshurddykvf.supabase.co/functions/v1/mi-perfil',MP_AUT='2026-12-p1';
+const MP_TEXTO=`AUTORIZACIÓN PARA MI PERFIL DE ESCOLTA
+Responsable: Andrés Londoño, Coordinador de Seguridad Física, operación REPCO. Contacto: andres.londono@prosegur.com.
+
+Autorizo de manera previa, expresa e informada el tratamiento de los datos que escribo en este formulario: foto de mi rostro, tipo de sangre, fecha de nacimiento, estatura, peso, tallas, tatuajes, moto, arma y chaleco asignados, EPS, ARL y contacto de emergencia.
+
+Finalidades: mantener al día mi perfil como escolta, representarme en una figura digital hecha con mi foto, entregarme la dotación de mi talla, atenderme en una emergencia y soportar las auditorías de la operación.
+
+La foto, el tipo de sangre y los demás datos de salud o de mi cuerpo son datos sensibles: no estoy obligado a entregarlos y puedo dejar esos campos en blanco. Confirmo que mi contacto de emergencia está de acuerdo en que lo registre.
+
+El acceso es restringido a la coordinación de seguridad física y a la jefatura de operaciones, y a quien audite la operación. Puedo conocer, actualizar y rectificar mis datos, pedir prueba de esta autorización, revocarla o solicitar que los borren escribiendo al contacto indicado.`;
+const MP_PELO=[['calvo','Calvo'],['rapado','Rapado'],['militar','Militar'],['corto','Corto'],['bajo','Degradado bajo'],['degradado','Degradado alto'],['cesar','Flequillo'],['puntas','En puntas'],['lado','De lado'],['copete','Copete'],['atras','Hacia atrás'],['rizado','Rizado corto'],['rizos','Rizado'],['afro','Afro'],['mohicano','Cresta'],['trenzas','Trenzas'],['medio','Medio largo'],['largo','Largo'],['mono','Moño'],['cola','Cola']];
+const MP_ZONAS=['Antebrazo derecho','Antebrazo izquierdo','Brazo derecho','Brazo izquierdo','Mano derecha','Mano izquierda','Cuello','Rostro o cabeza','Pecho','Abdomen','Espalda','Pierna derecha','Pierna izquierda'];
+const MP_SN=['Sí','No'];
+/* [campo, pregunta, tipo (t texto, n número, d fecha, s lista), opciones, solo si {campo:valor}, ayuda] */
+const MP_PASOS=[
+ {k:'foto',t:'📸 Tu foto y tu cabello'},
+ {k:'cuerpo',t:'🩸 Datos físicos y tallas',c:[['sangre','Tipo de sangre','s',['O+','O-','A+','A-','B+','B-','AB+','AB-']],['nacimiento','Fecha de nacimiento','d'],['estatura','Estatura (cm)','n',0,0,'Ej: 172'],['peso','Peso (kg)','n',0,0,'Ej: 78'],['tallaCamisa','Talla de camisa','s',['XS','S','M','L','XL','XXL','XXXL']],['tallaPantalon','Talla de pantalón','t',0,0,'Ej: 32'],['tallaBotas','Talla de botas','t',0,0,'Ej: 40']]},
+ {k:'tat',t:'🖋️ Tatuajes',c:[['tatuajesTiene','¿Tienes tatuajes?','s',MP_SN]]},
+ {k:'moto',t:'🏍️ Tu moto y tu licencia',c:[['licenciaCat','Categoría de tu licencia','t',0,0,'Ej: A2'],['motoTiene','¿Tienes moto?','s',MP_SN],['motoPlaca','Placa','t',0,{motoTiene:'Sí'},'Ej: ABC12D'],['motoTipo','Tipo de moto','s',['Urbana','Deportiva','Doble propósito','Todo terreno','Scooter','Semiautomática','Crucero','Eléctrica','Otra'],{motoTiene:'Sí'}],['motoMarca','Marca','t',0,{motoTiene:'Sí'},'Ej: Yamaha'],['motoModelo','Línea','t',0,{motoTiene:'Sí'},'Ej: FZ 2.0'],['motoAnio','Modelo (año)','n',0,{motoTiene:'Sí'},'Ej: 2023'],['motoCc','Cilindraje (cc)','n',0,{motoTiene:'Sí'},'Ej: 150'],['motoColor','Color','t',0,{motoTiene:'Sí'}]]},
+ {k:'arma',t:'🦺 Chaleco y arma asignada',c:[['chalecoTalla','Talla del chaleco','s',['S','M','L','XL','XXL']],['armaPorta','¿Tienes arma asignada?','s',MP_SN],['armaTipo','Tipo','s',['Pistola','Revólver'],{armaPorta:'Sí'}],['armaMarca','Marca','t',0,{armaPorta:'Sí'}],['armaCalibre','Calibre','t',0,{armaPorta:'Sí'},'Ej: 9 mm'],['armaSerial','Serial','t',0,{armaPorta:'Sí'}],['armaCartuchos','Cartuchos','n',0,{armaPorta:'Sí'}],['armaSalvo','Salvoconducto n.º','t',0,{armaPorta:'Sí'}],['armaVence','Salvoconducto vence','d',0,{armaPorta:'Sí'}]]},
+ {k:'emer',t:'🚑 Emergencia',c:[['emergNombre','¿A quién llamamos?','t',0,0,'Nombre y parentesco'],['emergTel','Teléfono de esa persona','t'],['eps','EPS','t'],['arl','ARL','t']]}];
+let MP=null,MP_T=0,MP_I=null;
+async function mpApi(b){const c=new AbortController(),t=setTimeout(()=>c.abort(),45000);try{const r=await fetch(MP_URL,{method:'POST',signal:c.signal,headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token:S.token,...b})});return await r.json()}finally{clearTimeout(t)}}
+const mpSi=(f,v)=>!f[4]||Object.entries(f[4]).every(([k,x])=>v[k]===x);
+function mpFalta(p){if(!MP)return 0;const v=MP.tiene||{};if(p.k==='foto')return (MP.foto?0:1)+(MP.peinado?0:1);
+  return p.c.filter(f=>mpSi(f,v)&&(v[f[0]]===undefined||v[f[0]]==='')).length+(p.k==='tat'&&v.tatuajesTiene==='Sí'&&!(v.tatuajes||[]).length?1:0)}
+const mpPend=()=>MP&&MP.aplica?MP_PASOS.filter(p=>mpFalta(p)>0):[];
+async function mpCarga(ya){if(S.rol!=='E'||!S.token||(!ya&&Date.now()-MP_T<600000))return;MP_T=Date.now();try{const u=S.id,r=await mpApi({a:'leer'});if(S.id!==u)return;if(r.ok){MP=r;if(!$('modal'))pintaEsc()}}catch(e){MP_T=0}}
+function mpBanner(){if(!MP||!MP.aplica)return '';const n=mpPend().length;
+  return n?`<div class="card" style="border-left:4px solid var(--acc)"><h2>👤 Mi perfil</h2><p style="margin:0 0 10px">Te falta${n>1?'n':''} <b>${n} paso${n>1?'s':''}</b> de ${MP_PASOS.length}. Se guarda por partes.</p><button class="btn" style="width:100%" data-act="mpAbrir">Completar mi perfil</button></div>`
+   :`<div class="card"><div class="row"><div class="grow"><b>👤 Mi perfil</b> <span class="badge ok">completo</span></div><button class="btn ghost sm" data-act="mpAbrir">Actualizar</button></div></div>`}
+/* después de cerrar turno */
+function mpTrasCierre(){if(S.rol==='E'&&mpPend().length&&!$('modal'))ACT.mpAbrir({cierre:1})}
+ACT.mpAbrir=d=>{if(!MP||!MP.aplica)return;const p=mpPend();MP_I={lista:(p.length?p:MP_PASOS).map(x=>x.k),i:0,foto:'',pelo:MP.peinado||'',cierre:!!(d&&d.cierre),nuevo:{}};mpPinta()};
+function mpPinta(){
+  const I=MP_I,p=MP_PASOS.find(x=>x.k===I.lista[I.i]),v={...MP.tiene,...I.nuevo},n=I.lista.length;
+  const campo=f=>{const x=v[f[0]]===undefined?'':v[f[0]],id='mp_'+f[0];return `<div class="mpc" data-f="${f[0]}" ${mpSi(f,v)?'':'hidden'}><label for="${id}">${f[1]}</label>${f[2]==='s'?`<select id="${id}" data-chg="mp"><option value="">Elige</option>${(x&&!f[3].includes(x)?[x,...f[3]]:f[3]).map(o=>`<option ${o===x?'selected':''}>${esc(o)}</option>`).join('')}</select>`:`<input id="${id}" ${f[2]==='d'?'type="date"':f[2]==='n'?'type="number" inputmode="numeric"':f[0]==='emergTel'?'type="tel" inputmode="tel"':''} ${/Placa|licenciaCat|armaSerial/.test(f[0])?'autocapitalize="characters"':''} placeholder="${esc(f[5]||'')}" value="${esc(x)}">`}</div>`};
+  let h='';
+  if(p.k==='foto')h=`<p style="margin:0">De frente, cerca, con buena luz, sin gorra ni gafas y con la boca cerrada. Con ella se hace tu figura digital.</p><input type="file" id="mp_file" accept="image/*" capture="user" data-chg="mpfoto" hidden><div id="mp_prev">${I.foto?`<img src="${I.foto}" alt="Tu foto">`:MP.foto?'<span class="badge ok">Ya enviaste tu foto</span>':''}</div><button class="btn ghost" style="width:100%" data-act="mpTomar">📷 ${I.foto||MP.foto?'Cambiar la foto':'Tomar la foto'}</button><label>¿Cuál se parece más a tu cabello?</label><div class="mppelo">${MP_PELO.map(([k,t],i)=>`<button type="button" data-act="mpPelo" data-k="${k}" aria-pressed="${I.pelo===k}"><i style="background-position:${i%5*25}% ${Math.floor(i/5)*100/3}%"></i>${t}</button>`).join('')}</div>`;
+  else{h=p.c.map(campo).join('');if(p.k==='tat'){const L=v.tatuajes||[];h+=`<div class="mpc" data-f="tatuajes" ${v.tatuajesTiene==='Sí'?'':'hidden'}><label>¿Dónde y qué es?</label>${[...L,...Array(Math.max(1,3-L.length)).fill({})].slice(0,8).map((t,i)=>`<div class="grid2" style="margin-bottom:8px"><select id="mp_tz${i}" aria-label="Zona del tatuaje ${i+1}"><option value="">Zona</option>${MP_ZONAS.map(z=>`<option ${z===t.z?'selected':''}>${z}</option>`).join('')}</select><input id="mp_tt${i}" aria-label="Descripción del tatuaje ${i+1}" placeholder="Ej: rosa, nombre" maxlength="120" value="${esc(t.t||'')}"></div>`).join('')}</div>`}}
+  modal(`<div id="mp"><p class="mut" style="margin:0">${I.cierre&&I.i===0?'✅ Tu turno ya quedó cerrado. ':''}Mi perfil · paso ${I.i+1} de ${n}</p><h2 style="margin:4px 0 8px">${p.t}</h2>${h}
+  ${MP.autorizo||I.aut?'':`<details style="margin-top:14px"><summary>Leer la autorización de datos</summary><div style="white-space:pre-wrap;font-size:13px;line-height:1.45;max-height:32vh;overflow:auto;border:1px solid var(--line,#334);border-radius:10px;padding:10px;margin-top:6px">${esc(MP_TEXTO)}</div></details><label style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" id="mp_aut" style="width:24px;height:24px;flex:none"> Leí y autorizo el uso de estos datos</label>`}
+  <p id="mp_err" role="alert" style="color:var(--bad);margin:10px 0 0"></p>
+  <button class="btn big" id="mp_go" style="margin-top:8px" data-act="mpGuarda">${I.i+1<n?'Guardar y seguir':'Guardar y terminar'}</button>
+  <div class="grid2" style="margin-top:8px">${I.i+1<n?'<button class="btn ghost" data-act="mpSalta">Saltar este paso</button>':'<span></span>'}<button class="btn ghost" data-act="cerrarModal">Seguir después</button></div></div>`);
+}
+function mpLee(){const p=MP_PASOS.find(x=>x.k===MP_I.lista[MP_I.i]),o={};if(p.c)p.c.forEach(f=>{const e=$('mp_'+f[0]);if(e&&e.value.trim())o[f[0]]=e.value.trim()});if(+o.estatura>1&&+o.estatura<2.5)o.estatura=String(Math.round(o.estatura*100));if(p.k==='tat'&&o.tatuajesTiene==='Sí'){o.tatuajes=[];for(let i=0;$('mp_tz'+i);i++)if(val('mp_tz'+i))o.tatuajes.push({z:val('mp_tz'+i),t:val('mp_tt'+i).trim()})}return o}
+function mpCambia(){const v={...MP.tiene,...mpLee()},p=MP_PASOS.find(x=>x.k===MP_I.lista[MP_I.i]);document.querySelectorAll('#mp .mpc').forEach(e=>{const f=p.c.find(x=>x[0]===e.dataset.f);e.hidden=f?!mpSi(f,v):val('mp_tatuajesTiene')!=='Sí'})}
+ACT.mpTomar=()=>$('mp_file').click();
+ACT.mpPelo=d=>{MP_I.pelo=d.k;document.querySelectorAll('.mppelo button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===d.k))};
+ACT.chg_mp=()=>mpCambia();ACT.chg_mpfoto=()=>mpFoto($('mp_file'));
+async function mpFoto(inp){const f=inp.files&&inp.files[0];if(!f)return;$('mp_err').textContent='';const u=URL.createObjectURL(f);try{const i=new Image();i.src=u;await i.decode();
+  if(Math.min(i.naturalWidth,i.naturalHeight)<300)throw new Error('La foto es muy pequeña. Tómala con la cámara del celular.');
+  let L=1000,q=.85,o='';do{const k=Math.min(1,L/Math.max(i.naturalWidth,i.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(i.naturalWidth*k);c.height=Math.round(i.naturalHeight*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);o=c.toDataURL('image/jpeg',q);L-=150;q-=.05}while(o.length>400000&&L>400);
+  MP_I.foto=o;$('mp_prev').innerHTML=`<img src="${o}" alt="Tu foto">`}catch(e){$('mp_err').textContent=/pequeña/.test(e.message)?e.message:'No se pudo leer esa foto. Toma otra.'}finally{URL.revokeObjectURL(u);inp.value=''}}
+ACT.mpSalta=()=>{MP_I.i++;mpPinta()};
+ACT.mpGuarda=async()=>{const I=MP_I,k=I.lista[I.i],err=t=>{const e=$('mp_err');if(e){e.textContent=t;e.scrollIntoView({block:'center'})}},b=$('mp_go'),datos=mpLee();
+  const envia={a:'guardar',datos};if(k==='foto'){if(I.foto)envia.foto=I.foto;if(I.pelo&&I.pelo!==MP.peinado)envia.peinado=I.pelo;if(!I.foto&&!MP.foto){err('Falta tu foto. Si no la quieres dar ahora, salta este paso.');return}}
+  else if(!Object.keys(datos).length){err('Llena al menos un campo o salta este paso.');return}
+  if(!MP.autorizo&&!I.aut){if(!$('mp_aut').checked){err('Marca la casilla de autorización para poder guardar.');return}envia.aut={v:MP_AUT,texto:MP_TEXTO}}
+  b.disabled=true;const tx=b.textContent;b.textContent='Guardando…';
+  try{const r=await mpApi(envia);
+    if(!r.ok){if(r.campos){const n=MP_PASOS.flatMap(p=>p.c||[]).filter(f=>r.campos.includes(f[0])).map(f=>f[1].toLowerCase());throw new Error('Revisa: '+n.join(', ')+'.')}throw new Error(r.error==='SESION'?'Tu sesión venció. Vuelve a entrar a la app.':r.error||'No se pudo guardar')}
+    I.aut=true;MP.autorizo=MP.autorizo||MP_AUT;MP.tiene={...MP.tiene,...datos};if(envia.foto)MP.foto=true;if(envia.peinado)MP.peinado=envia.peinado;
+    if(MP_I!==I||!$('mp')){pintaEsc();return}
+    if(I.i+1<I.lista.length){I.i++;mpPinta()}else{closeModal();const q=mpPend().length;toast(q?`Guardado. Te queda${q>1?'n':''} ${q} paso${q>1?'s':''} con datos por llenar`:'¡Perfil completo! Gracias');pintaEsc();MP_T=0;mpCarga()}
+  }catch(e){if(b.isConnected){b.disabled=false;b.textContent=tx}err(e.name==='AbortError'||e instanceof TypeError?'Sin señal. No se guardó: intenta de nuevo cuando tengas internet.':e.message)}};
 
 /* --- AUTORIZACIÓN DE TRATAMIENTO DE DATOS (Ley 1581 de 2012): el escolta acepta con un clic y queda el registro --- */
 const AUT_VERSION='2026-11-v3';

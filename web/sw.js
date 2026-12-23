@@ -1,5 +1,5 @@
-const V='turnos-v47';
-const SHELL=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
+const V='turnos-v48';
+const SHELL=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','pelo.webp'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 /* Abre al instante desde lo guardado en el celular y, por detrás, baja la versión nueva (queda lista para la próxima apertura). */
