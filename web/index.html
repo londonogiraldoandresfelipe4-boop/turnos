@@ -302,7 +302,7 @@ let Q=jp(LS('rt_q'),[]);
 const saveQ=()=>LS('rt_q',JSON.stringify(Q));
 const saveS=()=>{SB_OFF=0;return LS('rt_s',S.token?JSON.stringify({token:S.token,rol:S.rol,id:S.id,nombre:S.nombre,cfg:S.cfg,vista:S.vista}):null)};
 let online=true;
-const APP_VERSION='2026.12.23-mi-perfil';
+const APP_VERSION='2026.12.23-mi-perfil-2';
 const DEV=(()=>{let d=LS('rt_dev');if(!d){d=Math.random().toString(36).slice(2,12)+Date.now().toString(36);LS('rt_dev',d)}return d})();
 let QE=jp(LS('rt_qe'),[]); /* registros que el servidor rechazó: NO se borran, quedan para revisar */
 const saveQE=()=>LS('rt_qe',JSON.stringify(QE));
@@ -2559,19 +2559,19 @@ ACT.cmpVGuiaSalir=()=>{closeModal();irTab('comparendos')};
 
 /* --- MI PERFIL: el escolta completa los datos que faltan (foto, tallas, sangre, moto, arma, emergencia). Sale al cerrar turno y queda en la pantalla principal.
    Se pide DESPUÉS de cerrar para no alargar las horas del turno. Solo se piden los pasos incompletos. --- */
-const MP_URL='https://rlyehokmetshurddykvf.supabase.co/functions/v1/mi-perfil',MP_AUT='2026-12-p1';
+const MP_URL='https://rlyehokmetshurddykvf.supabase.co/functions/v1/mi-perfil',MP_AUT='2026-12-p2';
 const MP_TEXTO=`AUTORIZACIÓN PARA MI PERFIL DE ESCOLTA
 Responsable: Andrés Londoño, Coordinador de Seguridad Física, operación REPCO. Contacto: andres.londono@prosegur.com.
 
-Autorizo de manera previa, expresa e informada el tratamiento de los datos que escribo en este formulario: foto de mi rostro, tipo de sangre, fecha de nacimiento, estatura, peso, tallas, tatuajes, moto, arma y chaleco asignados, EPS, ARL y contacto de emergencia.
+Autorizo de manera previa, expresa e informada el tratamiento de los datos que escribo en este formulario: foto de mi rostro, tipo de sangre, fecha de nacimiento, estatura, peso, tallas, tatuajes y fotos de ellos, moto, arma y chaleco asignados, EPS, ARL y contacto de emergencia.
 
 Finalidades: mantener al día mi perfil como escolta, representarme en una figura digital hecha con mi foto, entregarme la dotación de mi talla, atenderme en una emergencia y soportar las auditorías de la operación.
 
-La foto, el tipo de sangre y los demás datos de salud o de mi cuerpo son datos sensibles: no estoy obligado a entregarlos y puedo dejar esos campos en blanco. Confirmo que mi contacto de emergencia está de acuerdo en que lo registre.
+Las fotos, el tipo de sangre y los demás datos de salud o de mi cuerpo son datos sensibles: no estoy obligado a entregarlos y puedo dejar esos campos en blanco. Confirmo que mi contacto de emergencia está de acuerdo en que lo registre.
 
 El acceso es restringido a la coordinación de seguridad física y a la jefatura de operaciones, y a quien audite la operación. Puedo conocer, actualizar y rectificar mis datos, pedir prueba de esta autorización, revocarla o solicitar que los borren escribiendo al contacto indicado.`;
 const MP_PELO=[['calvo','Calvo'],['rapado','Rapado'],['militar','Militar'],['corto','Corto'],['bajo','Degradado bajo'],['degradado','Degradado alto'],['cesar','Flequillo'],['puntas','En puntas'],['lado','De lado'],['copete','Copete'],['atras','Hacia atrás'],['rizado','Rizado corto'],['rizos','Rizado'],['afro','Afro'],['mohicano','Cresta'],['trenzas','Trenzas'],['medio','Medio largo'],['largo','Largo'],['mono','Moño'],['cola','Cola']];
-const MP_ZONAS=['Antebrazo derecho','Antebrazo izquierdo','Brazo derecho','Brazo izquierdo','Mano derecha','Mano izquierda','Cuello','Rostro o cabeza','Pecho','Abdomen','Espalda','Pierna derecha','Pierna izquierda'];
+const MP_ZONAS=['Brazo completo derecho','Brazo completo izquierdo','Antebrazo derecho','Antebrazo izquierdo','Brazo derecho','Brazo izquierdo','Mano derecha','Mano izquierda','Cuello','Rostro o cabeza','Pecho','Abdomen','Espalda','Pierna derecha','Pierna izquierda'];
 const MP_SN=['Sí','No'];
 /* [campo, pregunta, tipo (t texto, n número, d fecha, s lista), opciones, solo si {campo:valor}, ayuda] */
 const MP_PASOS=[
@@ -2593,37 +2593,39 @@ function mpBanner(){if(!MP||!MP.aplica)return '';const n=mpPend().length;
    :`<div class="card"><div class="row"><div class="grow"><b>👤 Mi perfil</b> <span class="badge ok">completo</span></div><button class="btn ghost sm" data-act="mpAbrir">Actualizar</button></div></div>`}
 /* después de cerrar turno */
 function mpTrasCierre(){if(S.rol==='E'&&mpPend().length&&!$('modal'))ACT.mpAbrir({cierre:1})}
-ACT.mpAbrir=d=>{if(!MP||!MP.aplica)return;const p=mpPend();MP_I={lista:(p.length?p:MP_PASOS).map(x=>x.k),i:0,foto:'',pelo:MP.peinado||'',cierre:!!(d&&d.cierre),nuevo:{}};mpPinta()};
+ACT.mpAbrir=d=>{if(!MP||!MP.aplica)return;const p=mpPend();MP_I={lista:(p.length?p:MP_PASOS).map(x=>x.k),i:0,foto:'',pelo:MP.peinado||'',cierre:!!(d&&d.cierre),nuevo:{},tf:{}};mpPinta()};
 function mpPinta(){
   const I=MP_I,p=MP_PASOS.find(x=>x.k===I.lista[I.i]),v={...MP.tiene,...I.nuevo},n=I.lista.length;
   const campo=f=>{const x=v[f[0]]===undefined?'':v[f[0]],id='mp_'+f[0];return `<div class="mpc" data-f="${f[0]}" ${mpSi(f,v)?'':'hidden'}><label for="${id}">${f[1]}</label>${f[2]==='s'?`<select id="${id}" data-chg="mp"><option value="">Elige</option>${(x&&!f[3].includes(x)?[x,...f[3]]:f[3]).map(o=>`<option ${o===x?'selected':''}>${esc(o)}</option>`).join('')}</select>`:`<input id="${id}" ${f[2]==='d'?'type="date"':f[2]==='n'?'type="number" inputmode="numeric"':f[0]==='emergTel'?'type="tel" inputmode="tel"':''} ${/Placa|licenciaCat|armaSerial/.test(f[0])?'autocapitalize="characters"':''} placeholder="${esc(f[5]||'')}" value="${esc(x)}">`}</div>`};
   let h='';
-  if(p.k==='foto')h=`<p style="margin:0">De frente, cerca, con buena luz, sin gorra ni gafas y con la boca cerrada. Con ella se hace tu figura digital.</p><input type="file" id="mp_file" accept="image/*" capture="user" data-chg="mpfoto" hidden><div id="mp_prev">${I.foto?`<img src="${I.foto}" alt="Tu foto">`:MP.foto?'<span class="badge ok">Ya enviaste tu foto</span>':''}</div><button class="btn ghost" style="width:100%" data-act="mpTomar">📷 ${I.foto||MP.foto?'Cambiar la foto':'Tomar la foto'}</button><label>¿Cuál se parece más a tu cabello?</label><div class="mppelo">${MP_PELO.map(([k,t],i)=>`<button type="button" data-act="mpPelo" data-k="${k}" aria-pressed="${I.pelo===k}"><i style="background-position:${i%5*25}% ${Math.floor(i/5)*100/3}%"></i>${t}</button>`).join('')}</div>`;
-  else{h=p.c.map(campo).join('');if(p.k==='tat'){const L=v.tatuajes||[];h+=`<div class="mpc" data-f="tatuajes" ${v.tatuajesTiene==='Sí'?'':'hidden'}><label>¿Dónde y qué es?</label>${[...L,...Array(Math.max(1,3-L.length)).fill({})].slice(0,8).map((t,i)=>`<div class="grid2" style="margin-bottom:8px"><select id="mp_tz${i}" aria-label="Zona del tatuaje ${i+1}"><option value="">Zona</option>${MP_ZONAS.map(z=>`<option ${z===t.z?'selected':''}>${z}</option>`).join('')}</select><input id="mp_tt${i}" aria-label="Descripción del tatuaje ${i+1}" placeholder="Ej: rosa, nombre" maxlength="120" value="${esc(t.t||'')}"></div>`).join('')}</div>`}}
+  if(p.k==='foto')h=`<p style="margin:0">${MP.fotoMal&&!I.foto?'<b>En la foto que enviaste no se ve tu rostro. Toma otra, por favor.</b> ':''}De frente, cerca, con buena luz, sin gorra ni gafas y con la boca cerrada. Con ella se hace tu figura digital.</p><input type="file" id="mp_file" accept="image/*" capture="user" data-chg="mpfoto" hidden><div id="mp_prev">${I.foto?`<img src="${I.foto}" alt="Tu foto">`:MP.foto?'<span class="badge ok">Ya enviaste tu foto</span>':''}</div><button class="btn ghost" style="width:100%" data-act="mpTomar">📷 ${I.foto||MP.foto?'Cambiar la foto':'Tomar la foto'}</button><label>¿Cuál se parece más a tu cabello?</label><div class="mppelo">${MP_PELO.map(([k,t],i)=>`<button type="button" data-act="mpPelo" data-k="${k}" aria-pressed="${I.pelo===k}"><i style="background-position:${i%5*25}% ${Math.floor(i/5)*100/3}%"></i>${t}</button>`).join('')}</div>`;
+  else{h=p.c.map(campo).join('');if(p.k==='tat'){const L=v.tatuajes||[];h+=`<div class="mpc" data-f="tatuajes" ${v.tatuajesTiene==='Sí'?'':'hidden'}><label>¿Dónde y qué es?</label><p class="mut" style="margin:0 0 8px">La foto es opcional. Que se vea todo el tramo del brazo o la zona, con sus bordes y buena luz.</p><input type="file" id="mp_tfile" accept="image/*" data-chg="mptat" hidden>${[...L,...Array(Math.max(1,3-L.length)).fill({})].slice(0,8).map((t,i)=>`<div style="margin-bottom:14px"><div class="grid2"><select id="mp_tz${i}" aria-label="Zona del tatuaje ${i+1}"><option value="">Zona</option>${MP_ZONAS.map(z=>`<option ${z===t.z?'selected':''}>${z}</option>`).join('')}</select><input id="mp_tt${i}" aria-label="Descripción del tatuaje ${i+1}" placeholder="Ej: rosa, nombre" maxlength="120" value="${esc(t.t||'')}"></div><button type="button" class="btn ghost sm" style="width:100%;margin-top:6px" id="mp_tb${i}" data-act="mpTatFoto" data-i="${i}">${I.tf[i]?'✅ Foto lista. Cambiarla':t.cf?'✅ Ya tiene foto. Cambiarla':'📷 Agregar foto'}</button></div>`).join('')}</div>`}}
   modal(`<div id="mp"><p class="mut" style="margin:0">${I.cierre&&I.i===0?'✅ Tu turno ya quedó cerrado. ':''}Mi perfil · paso ${I.i+1} de ${n}</p><h2 style="margin:4px 0 8px">${p.t}</h2>${h}
-  ${MP.autorizo||I.aut?'':`<details style="margin-top:14px"><summary>Leer la autorización de datos</summary><div style="white-space:pre-wrap;font-size:13px;line-height:1.45;max-height:32vh;overflow:auto;border:1px solid var(--line,#334);border-radius:10px;padding:10px;margin-top:6px">${esc(MP_TEXTO)}</div></details><label style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" id="mp_aut" style="width:24px;height:24px;flex:none"> Leí y autorizo el uso de estos datos</label>`}
+  ${MP.autorizo===MP_AUT||I.aut?'':`<details style="margin-top:14px"><summary>Leer la autorización de datos</summary><div style="white-space:pre-wrap;font-size:13px;line-height:1.45;max-height:32vh;overflow:auto;border:1px solid var(--line,#334);border-radius:10px;padding:10px;margin-top:6px">${esc(MP_TEXTO)}</div></details><label style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" id="mp_aut" style="width:24px;height:24px;flex:none"> Leí y autorizo el uso de estos datos</label>`}
   <p id="mp_err" role="alert" style="color:var(--bad);margin:10px 0 0"></p>
   <button class="btn big" id="mp_go" style="margin-top:8px" data-act="mpGuarda">${I.i+1<n?'Guardar y seguir':'Guardar y terminar'}</button>
   <div class="grid2" style="margin-top:8px">${I.i+1<n?'<button class="btn ghost" data-act="mpSalta">Saltar este paso</button>':'<span></span>'}<button class="btn ghost" data-act="cerrarModal">Seguir después</button></div></div>`);
 }
-function mpLee(){const p=MP_PASOS.find(x=>x.k===MP_I.lista[MP_I.i]),o={};if(p.c)p.c.forEach(f=>{const e=$('mp_'+f[0]);if(e&&e.value.trim())o[f[0]]=e.value.trim()});if(+o.estatura>1&&+o.estatura<2.5)o.estatura=String(Math.round(o.estatura*100));if(p.k==='tat'&&o.tatuajesTiene==='Sí'){o.tatuajes=[];for(let i=0;$('mp_tz'+i);i++)if(val('mp_tz'+i))o.tatuajes.push({z:val('mp_tz'+i),t:val('mp_tt'+i).trim()})}return o}
+function mpLee(){const p=MP_PASOS.find(x=>x.k===MP_I.lista[MP_I.i]),o={};if(p.c)p.c.forEach(f=>{const e=$('mp_'+f[0]);if(e&&e.value.trim())o[f[0]]=e.value.trim()});if(+o.estatura>1&&+o.estatura<2.5)o.estatura=String(Math.round(o.estatura*100));if(p.k==='tat'&&o.tatuajesTiene==='Sí'){o.tatuajes=[];for(let i=0;$('mp_tz'+i);i++)if(val('mp_tz'+i))o.tatuajes.push({z:val('mp_tz'+i),t:val('mp_tt'+i).trim(),...(MP_I.tf[i]?{f:MP_I.tf[i]}:{})})}return o}
 function mpCambia(){const v={...MP.tiene,...mpLee()},p=MP_PASOS.find(x=>x.k===MP_I.lista[MP_I.i]);document.querySelectorAll('#mp .mpc').forEach(e=>{const f=p.c.find(x=>x[0]===e.dataset.f);e.hidden=f?!mpSi(f,v):val('mp_tatuajesTiene')!=='Sí'})}
+ACT.mpTatFoto=d=>{MP_I.ti=+d.i;$('mp_tfile').click()};ACT.chg_mptat=()=>mpFoto($('mp_tfile'),1);
 ACT.mpTomar=()=>$('mp_file').click();
 ACT.mpPelo=d=>{MP_I.pelo=d.k;document.querySelectorAll('.mppelo button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===d.k))};
 ACT.chg_mp=()=>mpCambia();ACT.chg_mpfoto=()=>mpFoto($('mp_file'));
-async function mpFoto(inp){const f=inp.files&&inp.files[0];if(!f)return;$('mp_err').textContent='';const u=URL.createObjectURL(f);try{const i=new Image();i.src=u;await i.decode();
-  if(Math.min(i.naturalWidth,i.naturalHeight)<300)throw new Error('La foto es muy pequeña. Tómala con la cámara del celular.');
-  let L=1000,q=.85,o='';do{const k=Math.min(1,L/Math.max(i.naturalWidth,i.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(i.naturalWidth*k);c.height=Math.round(i.naturalHeight*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);o=c.toDataURL('image/jpeg',q);L-=150;q-=.05}while(o.length>400000&&L>400);
+async function mpFoto(inp,ta){const f=inp.files&&inp.files[0];if(!f)return;$('mp_err').textContent='';const u=URL.createObjectURL(f);try{const i=new Image();i.src=u;await i.decode();
+  if(Math.min(i.naturalWidth,i.naturalHeight)<(ta?200:300))throw new Error('La foto es muy pequeña. Tómala con la cámara del celular.');
+  let L=ta?900:1000,q=.85,o='';do{const k=Math.min(1,L/Math.max(i.naturalWidth,i.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(i.naturalWidth*k);c.height=Math.round(i.naturalHeight*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);o=c.toDataURL('image/jpeg',q);L-=150;q-=.05}while(o.length>(ta?170000:400000)&&L>(ta?300:400));
+  if(ta){const n=MP_I.ti;MP_I.tf[n]=o;const b=$('mp_tb'+n);if(b)b.textContent='✅ Foto lista. Cambiarla';if(!val('mp_tz'+n))$('mp_err').textContent='Elige también la zona del tatuaje.';return}
   MP_I.foto=o;$('mp_prev').innerHTML=`<img src="${o}" alt="Tu foto">`}catch(e){$('mp_err').textContent=/pequeña/.test(e.message)?e.message:'No se pudo leer esa foto. Toma otra.'}finally{URL.revokeObjectURL(u);inp.value=''}}
 ACT.mpSalta=()=>{MP_I.i++;mpPinta()};
 ACT.mpGuarda=async()=>{const I=MP_I,k=I.lista[I.i],err=t=>{const e=$('mp_err');if(e){e.textContent=t;e.scrollIntoView({block:'center'})}},b=$('mp_go'),datos=mpLee();
   const envia={a:'guardar',datos};if(k==='foto'){if(I.foto)envia.foto=I.foto;if(I.pelo&&I.pelo!==MP.peinado)envia.peinado=I.pelo;if(!I.foto&&!MP.foto){err('Falta tu foto. Si no la quieres dar ahora, salta este paso.');return}}
   else if(!Object.keys(datos).length){err('Llena al menos un campo o salta este paso.');return}
-  if(!MP.autorizo&&!I.aut){if(!$('mp_aut').checked){err('Marca la casilla de autorización para poder guardar.');return}envia.aut={v:MP_AUT,texto:MP_TEXTO}}
+  if(MP.autorizo!==MP_AUT&&!I.aut){if(!$('mp_aut').checked){err('Marca la casilla de autorización para poder guardar.');return}envia.aut={v:MP_AUT,texto:MP_TEXTO}}
   b.disabled=true;const tx=b.textContent;b.textContent='Guardando…';
   try{const r=await mpApi(envia);
     if(!r.ok){if(r.campos){const n=MP_PASOS.flatMap(p=>p.c||[]).filter(f=>r.campos.includes(f[0])).map(f=>f[1].toLowerCase());throw new Error('Revisa: '+n.join(', ')+'.')}throw new Error(r.error==='SESION'?'Tu sesión venció. Vuelve a entrar a la app.':r.error||'No se pudo guardar')}
-    I.aut=true;MP.autorizo=MP.autorizo||MP_AUT;MP.tiene={...MP.tiene,...datos};if(envia.foto)MP.foto=true;if(envia.peinado)MP.peinado=envia.peinado;
+    I.aut=true;MP.autorizo=MP_AUT;if(datos.tatuajes){const an=MP.tiene.tatuajes||[];datos.tatuajes=datos.tatuajes.map(t=>({z:t.z,t:t.t,cf:!!t.f||an.some(q=>q.z===t.z&&q.cf)}));I.tf={}}MP.tiene={...MP.tiene,...datos};if(envia.foto){MP.foto=true;MP.fotoMal=false}if(envia.peinado)MP.peinado=envia.peinado;
     if(MP_I!==I||!$('mp')){pintaEsc();return}
     if(I.i+1<I.lista.length){I.i++;mpPinta()}else{closeModal();const q=mpPend().length;toast(q?`Guardado. Te queda${q>1?'n':''} ${q} paso${q>1?'s':''} con datos por llenar`:'¡Perfil completo! Gracias');pintaEsc();MP_T=0;mpCarga()}
   }catch(e){if(b.isConnected){b.disabled=false;b.textContent=tx}err(e.name==='AbortError'||e instanceof TypeError?'Sin señal. No se guardó: intenta de nuevo cuando tengas internet.':e.message)}};

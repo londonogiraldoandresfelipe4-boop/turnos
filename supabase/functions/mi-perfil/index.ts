@@ -30,11 +30,11 @@ const T = (n: number) => (v: any) => { const s = String(v ?? '').replace(/[<>]/g
 const L = (...o: string[]) => (v: any) => o.includes(v) ? v : null;
 const N = (a: number, b: number) => (v: any) => { const x = Number(v); return Number.isFinite(x) && x >= a && x <= b ? String(Math.round(x)) : null; };
 const F = (a: number, b: number) => (v: any) => { const s = String(v || ''); const y = +s.slice(0, 4); return /^\d{4}-\d\d-\d\d$/.test(s) && !isNaN(Date.parse(s)) && y >= a && y <= b ? s : null; };
-const ZONAS = ['Antebrazo derecho', 'Antebrazo izquierdo', 'Brazo derecho', 'Brazo izquierdo', 'Mano derecha', 'Mano izquierda', 'Cuello', 'Rostro o cabeza', 'Pecho', 'Abdomen', 'Espalda', 'Pierna derecha', 'Pierna izquierda'];
+const ZONAS = ['Brazo completo derecho', 'Brazo completo izquierdo', 'Antebrazo derecho', 'Antebrazo izquierdo', 'Brazo derecho', 'Brazo izquierdo', 'Mano derecha', 'Mano izquierda', 'Cuello', 'Rostro o cabeza', 'Pecho', 'Abdomen', 'Espalda', 'Pierna derecha', 'Pierna izquierda'];
 const PELOS = ['calvo', 'rapado', 'militar', 'corto', 'bajo', 'degradado', 'cesar', 'puntas', 'lado', 'copete', 'atras', 'rizado', 'rizos', 'afro', 'mohicano', 'trenzas', 'medio', 'largo', 'mono', 'cola'];
 const R: Record<string, (v: any) => any> = {
   sangre: L('O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'), nacimiento: F(1940, new Date().getFullYear() - 18), estatura: (v) => N(140, 215)(Number(v) > 1 && Number(v) < 2.5 ? Number(v) * 100 : v), peso: N(40, 180), tallaCamisa: T(12), tallaPantalon: T(12), tallaBotas: T(12),
-  tatuajesTiene: L('Sí', 'No'), tatuajes: (v) => Array.isArray(v) ? v.slice(0, 8).map((x: any) => ({ z: ZONAS.includes(x?.z) ? x.z : '', t: T(120)(x?.t) || '' })).filter((x: any) => x.z) : null,
+  tatuajesTiene: L('Sí', 'No'), tatuajes: (v) => Array.isArray(v) ? v.slice(0, 8).map((x: any) => ({ z: ZONAS.includes(x?.z) ? x.z : '', t: T(120)(x?.t) || '', ...(typeof x?.f === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]{1000,260000}$/.test(x.f) ? { f: x.f } : {}) })).filter((x: any) => x.z) : null,
   motoTiene: L('Sí', 'No'), motoPlaca: (v) => { const s = String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return /^[A-Z]{3}\d{2}[A-Z0-9]?$/.test(s) ? s : null; }, motoTipo: L('Urbana', 'Deportiva', 'Doble propósito', 'Todo terreno', 'Scooter', 'Semiautomática', 'Crucero', 'Eléctrica', 'Otra'), motoMarca: T(30), motoModelo: T(40), motoAnio: N(1980, new Date().getFullYear() + 1), motoCc: N(40, 2500), motoColor: T(30), licenciaCat: T(12),
   chalecoTalla: T(12), chalecoNivel: T(20), armaPorta: L('Sí', 'No'), armaTipo: L('Pistola', 'Revólver'), armaMarca: T(30), armaCalibre: T(20), armaSerial: T(30), armaCartuchos: N(0, 200), armaSalvo: T(30), armaVence: F(2020, 2050),
   emergNombre: T(60), emergTel: (v) => { const s = dig(v); return s.length >= 7 && s.length <= 12 ? s : null; }, eps: T(40), arl: T(40),
@@ -42,7 +42,7 @@ const R: Record<string, (v: any) => any> = {
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: H });
   if (req.method !== 'POST') return ok({ ok: false, error: 'METODO' }, 405);
-  const txt = await req.text(); if (txt.length > 700_000) return ok({ ok: false, error: 'La foto es demasiado grande' }, 413);
+  const txt = await req.text(); if (txt.length > 1_600_000) return ok({ ok: false, error: 'La foto es demasiado grande' }, 413);
   let b: any; try { b = JSON.parse(txt); } catch { return ok({ ok: false, error: 'JSON' }, 400); }
   const id = await quien(String(b.token || '')); if (!id) return ok({ ok: false, error: 'SESION' }, 401);
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
@@ -54,8 +54,8 @@ Deno.serve(async (req: Request) => {
   const pe = await db.from('perfiles').select('datos,apar').eq('cedula', ced).maybeSingle(); if (pe.error) return ok({ ok: false, error: 'La base no respondió' }, 500);
   const d = pe.data?.datos || {}, a = pe.data?.apar || {};
   if (b.a === 'leer') {
-    const tiene: any = {}; for (const k in R) if (d[k] !== undefined && d[k] !== '') tiene[k] = k === 'tatuajes' ? (d[k] || []).map((x: any) => ({ z: x.z, t: x.t })) : d[k];
-    return ok({ ok: true, aplica: true, tiene, foto: !!(a.fotoEsc || a.foto), peinado: a.peinado || '', autorizo: d._aut?.v || '' });
+    const tiene: any = {}; for (const k in R) if (d[k] !== undefined && d[k] !== '') tiene[k] = k === 'tatuajes' ? (d[k] || []).map((x: any) => ({ z: x.z, t: x.t, cf: !!x.f })) : d[k];
+    return ok({ ok: true, aplica: true, tiene, foto: !!(a.foto || (a.fotoEsc && a.fotoMal !== a.fotoEscT)), fotoMal: !a.foto && !!a.fotoMal && a.fotoMal === a.fotoEscT, peinado: a.peinado || '', autorizo: d._aut?.v || '' });
   }
   if (b.a === 'guardar') {
     if (!d._aut && !(b.aut && typeof b.aut.texto === 'string' && b.aut.texto.length > 200 && b.aut.texto.length < 5000 && T(20)(b.aut.v))) return ok({ ok: false, error: 'Falta tu autorización de datos' }, 400);
@@ -64,7 +64,7 @@ Deno.serve(async (req: Request) => {
     for (const [k, v] of Object.entries(b.datos || {})) {
       if (!(k in R) || v === '' || v === null) continue; const x = R[k](v); if (x === null) { mal.push(k); continue; }
       if (/^arma[A-Z]/.test(k) && k !== 'armaPorta' && d[k]) continue;   // lo del arma que ya registró el coordinador no se cambia desde el celular
-      if (k === 'tatuajes' && Array.isArray(d.tatuajes)) { const f = d.tatuajes; nd[k] = x.map((y: any) => ({ ...y, ...(f.find((q: any) => q.z === y.z && q.f) ? { f: f.find((q: any) => q.z === y.z && q.f).f } : {}) })); continue; }
+      if (k === 'tatuajes' && Array.isArray(d.tatuajes)) { nd[k] = x.map((y: any) => { const v = d.tatuajes.find((q: any) => q.z === y.z) || {}; return y.f ? y : { ...v, ...y }; }); continue; }   // sin foto nueva se conserva la que había, con su ajuste
       nd[k] = x;
     }
     if (mal.length) return ok({ ok: false, error: 'REVISA', campos: mal }, 400);
